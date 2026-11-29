@@ -433,7 +433,7 @@
       sixMonthSummary:{halfYearIncome:0,halfYearExpenses:0,lastResetDate:startDate}
     };
   }
-  let cloudData=normalizeRates(freshRadsState());
+  let cloudData=normalizeRates(freshRadsState()); if(!Array.isArray(cloudData.finishedJobsArchive)) cloudData.finishedJobsArchive=[];
 
   
       /* === CUSTOM PATCH: Chamodi -> Cashire B, password 456, job Cashire + Full Access === */
@@ -1338,6 +1338,10 @@
     const finish=document.getElementById('nj_finish').value;
     const designerId=document.getElementById('nj_designer').value;
     const constructorName=document.getElementById('nj_constructor').value.trim();
+    const mgmt=(document.getElementById('nj_management')?.value||'').trim();
+    const brandingTotal=Number(document.getElementById('nj_brandingTotal')?.value||0)||0;
+    const consPhone=(document.getElementById('nj_cons_phone')?.value||'').trim();
+    const consVehicle=(document.getElementById('nj_cons_vehicle')?.value||'').trim();
     if(constructorName.length>100)return alert('Constructor name එක අකුරු 100කට සීමා කරන්න.');
     const urgent=document.getElementById('nj_urgent').checked;
     if(!name||!designerId)return alert('Job නම සහ Designer තෝරන්න.');
@@ -1351,7 +1355,9 @@
         state.jobs.unshift({
           id:nextId(state.jobs,'',4),name,billNo,cat,urgent,date:todayISO(),finish:finish||todayISO(),
           creatorId:creator.id,giver:creator.name,creatorSection:creator.sector||creator.role,
-          designerId,designer:designer.name,constructor:constructorName||'-',amount:linked?.total||0,bankPaid:0,
+          designerId,designer:designer.name,constructor:constructorName||'-',management:mgmt||'',brandingTotal:brandingTotal,
+          constructors:constructorName?[{name:constructorName,phone:consPhone,vehicle:consVehicle}]:[],
+          items:[],bugs:[],closedDate:'',amount:linked?.total||0,bankPaid:0,
           steps:{Mashimant:true,Quotation:true,JobStart:true,DesignerSelect:true,ArtworkOk:false,Print:false,Constructor:false,WorkStart:false,JobComplete:false,Invoice:!!linked,Payment:linked?.status==='FULL PAID'}
         });
       });
@@ -2822,7 +2828,245 @@ window.withdrawMyTeaMoney = async (staffId) => {
     `;
   }
 
+
+  function jobItemStats(j){ const items=j.items||[]; const total=j.brandingTotal||items.length||0; const artworkDone=items.filter(i=>i.artworkOk).length; const printed=items.filter(i=>i.printed).length; const finished=items.filter(i=>i.artworkOk&&i.printed).length; const pending=Math.max(0,total-finished); return {items,total,artworkDone,printed,finished,pending}; }
+  function jobSyncStepsFromItems(j){ if(!j.items||!j.items.length) return; const s=jobItemStats(j); j.steps.ArtworkOk=s.artworkDone===s.items.length&&s.items.length>0; j.steps.Print=s.printed===s.items.length&&s.items.length>0; }
+  window.radsOpenJobDetail=(id)=>{ ui.jobDetailId=id; ui.jobTvMode=false; render(); };
+  window.radsCloseJobDetail=()=>{ ui.jobDetailId=null; render(); };
+  window.radsToggleJobTv=()=>{ ui.jobTvMode=!ui.jobTvMode; render(); };
+  window.radsAddJobItem=async(id)=>{ const name=(document.getElementById('ji_name')?.value||'').trim(); const type=(document.getElementById('ji_type')?.value||'').trim(); const size=(document.getElementById('ji_size')?.value||'').trim(); if(!name) return alert('Board / වාහනේ නම දාන්න.'); try{ await commitUpdate('Job item added',(state,person)=>{ const j=state.jobs.find(x=>x.id===id); if(!j) throw Error('Job එක හමු වුණේ නැහැ.'); (j.items||=[]).push({name,type,size,artworkOk:false,printed:false,addedBy:person.name,addedAt:getColomboDate()}); jobSyncStepsFromItems(j); }); }catch(e){ alert(e.message); } };
+  window.radsToggleJobItem=async(id,idx,field)=>{ try{ await commitUpdate('Job item updated',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(!j||!j.items?.[idx]) throw Error('Item එක හමු වුණේ නැහැ.'); const it=j.items[idx]; if(field==='printed'&&!it.artworkOk) throw Error('Artwork ✔ නැතුව Print ✔ දාන්න බෑ - මුලින් Artwork ✔ දාන්න.'); it[field]=!it[field]; if(field==='artworkOk'&&!it.artworkOk) it.printed=false; jobSyncStepsFromItems(j); }); }catch(e){ alert(e.message); } };
+  window.radsDeleteJobItem=async(id,idx)=>{ if(!confirm('මේ Board / Item එක Delete කරන්නද?')) return; try{ await commitUpdate('Job item deleted',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(!j||!j.items?.[idx]) return; j.items.splice(idx,1); jobSyncStepsFromItems(j); }); }catch(e){ alert(e.message); } };
+  window.radsAddJobConstructor=async(id)=>{ const name=(document.getElementById('jc_name')?.value||'').trim(); const phone=(document.getElementById('jc_phone')?.value||'').trim(); const vehicle=(document.getElementById('jc_vehicle')?.value||'').trim(); if(!name) return alert('Constructor නම දාන්න.'); try{ await commitUpdate('Constructor added',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(!j) return; (j.constructors||=[]).push({name,phone,vehicle}); if(!j.constructor||j.constructor==='-') j.constructor=name; }); }catch(e){ alert(e.message); } };
+  window.radsShowConstructor=(id,idx)=>{ const j=cloudData.jobs.find(x=>x.id===id); const c=j?.constructors?.[idx]; if(!c) return; alert('Constructor\n\nනම: '+c.name+'\nPhone: '+(c.phone||'-')+'\nගියපු වාහනේ: '+(c.vehicle||'-')); };
+  window.radsAddJobBug=async(id)=>{ const text=(document.getElementById('jb_bug')?.value||'').trim(); if(!text) return alert('Bug / ප්‍රශ්නේ දාන්න.'); try{ await commitUpdate('Job bug added',(state,person)=>{ const j=state.jobs.find(x=>x.id===id); if(!j) return; (j.bugs||=[]).push({text,by:person.name,date:getColomboDate()}); }); }catch(e){ alert(e.message); } };
+  window.radsDeleteJobBug=async(id,idx)=>{ try{ await commitUpdate('Job bug deleted',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(j?.bugs?.[idx]) j.bugs.splice(idx,1); }); }catch(e){ alert(e.message); } };
+  window.radsCloseJobLine=async(id)=>{ if(!confirm('මේ Job එක Closed කරන්නද? Delete Line එකේ අද දිනය වැටෙනවා.')) return; try{ await commitUpdate('Job closed',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(!j) return; j.closedDate=getColomboDate(); j.steps.JobComplete=true; }); }catch(e){ alert(e.message); } };
+
+  // ===== V33 JOB - Vehicle Booking + GPS Link =====
+  window.radsAddVehicleBooking = async (id)=>{
+    const vehicle=(document.getElementById('vb_vehicle')?.value||'').trim();
+    const driver=(document.getElementById('vb_driver')?.value||'').trim();
+    const phone=(document.getElementById('vb_phone')?.value||'').trim();
+    const date=(document.getElementById('vb_date')?.value||'').trim();
+    const time=(document.getElementById('vb_time')?.value||'').trim();
+    const gps=(document.getElementById('vb_gps')?.value||'').trim();
+    const place=(document.getElementById('vb_place')?.value||'').trim();
+    if(!vehicle) return alert('වාහනේ නම / Number එක දාන්න.');
+    if(gps && !/maps|google\.com|goo\.gl|maps\.app/i.test(gps)) return alert('GPS Link එක Google Maps Link එකක් වෙන්න ඕනේ - WhatsApp එකෙන් Share කරපු Live Location Link එක හෝ Google Maps එකේ Share Link එක දාන්න.');
+    // Conflict check: same vehicle booked to another job on same date
+    const clash=cloudData.jobs.find(x=>x.id!==id && !x.deletedAt && (x.vehicleBookings||[]).some(b=>b.vehicle.toLowerCase()===vehicle.toLowerCase() && (!date||b.date===date) && b.status!=='Cancelled'));
+    if(clash && !confirm(`⚠️ මේ වාහනේ (${vehicle}) දැනටමත් "${clash.name}" Job එකට Book වෙලා තියෙනවා${date?(' - '+date):''}.\nඒත් මේ Job එකටත් Book කරන්නද?`)) return;
+    try{ await commitUpdate('Vehicle booked',(state,person)=>{
+      const j=state.jobs.find(x=>x.id===id); if(!j) throw Error('Job එක හමු වුණේ නැහැ.');
+      (j.vehicleBookings||=[]).push({vehicle,driver,phone,date,time,place,gpsLink:gps,gpsUpdatedAt:gps?getColomboDate():'',status:'Booked',bookedBy:person.name});
+    }); }catch(e){ alert(e.message); }
+  };
+  window.radsUpdateVehicleGPS = async (id,idx)=>{
+    const j0=cloudData.jobs.find(x=>x.id===id); const b0=j0?.vehicleBookings?.[idx];
+    const place=prompt('වාහනේ දැන් තියෙන තැන / නගරය මොකක්ද? (e.g. Matara)', b0?.place||'');
+    if(place===null) return;
+    const link=prompt('GPS Live Location Link එක දාන්න (WhatsApp / Google Maps Share Link - නැත්තන් හිස්ව තියන්න):', b0?.gpsLink||'');
+    if(link===null) return; const gps=link.trim();
+    let autoCity=place;
+    if(gps){ const co=extractCoordsFromMapsLink(gps); if(co){ const c=await fetchNearestCity(co.lat, co.lon); if(c && confirm(`📍 ලගම නගරේ: ${c}\n\nමේ නම Place එකට දාන්නද?`)) autoCity=c; } }
+    if(gps && !/maps|google\.com|goo\.gl|maps\.app/i.test(gps)) return alert('GPS Link එක Google Maps Link එකක් වෙන්න ඕනේ.');
+    try{ await commitUpdate('GPS updated',(state)=>{
+      const j=state.jobs.find(x=>x.id===id); const b=j?.vehicleBookings?.[idx]; if(!b) return;
+      b.place=(autoCity||'').trim(); b.gpsLink=gps; b.gpsUpdatedAt=getColomboDate(); b.status=gps?'On the Way':(b.status||'Booked');
+    }); }catch(e){ alert(e.message); }
+  };
+  window.radsSetVehicleStatus = async (id,idx,status)=>{
+    try{ await commitUpdate('Vehicle status',(state)=>{ const j=state.jobs.find(x=>x.id===id); const b=j?.vehicleBookings?.[idx]; if(b) b.status=status; }); }catch(e){ alert(e.message); }
+  };
+  window.radsDeleteVehicleBooking = async (id,idx)=>{
+    if(!confirm('මේ Vehicle Booking එක Delete කරන්නද?')) return;
+    try{ await commitUpdate('Vehicle booking deleted',(state)=>{ const j=state.jobs.find(x=>x.id===id); if(j?.vehicleBookings?.[idx]) j.vehicleBookings.splice(idx,1); }); }catch(e){ alert(e.message); }
+  };
+  window.radsOpenGPS = (link)=>{
+    if(!link) return alert('GPS Link එකක් නෑ - Driverගෙන් Live Location Link එක ඉල්ලලා, Update GPS Button එකෙන් දාන්න.');
+    window.open(link,'_blank');
+  };
+
+
+  // ===== V36 GPS -> Nearest City (Reverse Geocode, Free, No Key) =====
+  function extractCoordsFromMapsLink(link){
+    if(!link) return null;
+    let m=link.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if(m) return {lat:parseFloat(m[1]), lon:parseFloat(m[2])};
+    m=link.match(/[?&](?:q|ll|destination|origin)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if(m) return {lat:parseFloat(m[1]), lon:parseFloat(m[2])};
+    m=link.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if(m) return {lat:parseFloat(m[1]), lon:parseFloat(m[2])};
+    m=link.match(/(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+    if(m && Math.abs(parseFloat(m[1]))<=90 && Math.abs(parseFloat(m[2]))<=180) return {lat:parseFloat(m[1]), lon:parseFloat(m[2])};
+    return null;
+  }
+  async function fetchNearestCity(lat, lon){
+    try{
+      const res=await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
+      if(!res.ok) throw Error('Map service එකට connect වුණේ නැහැ.');
+      const d=await res.json();
+      const city=d.city||d.town||d.village||d.locality||d.principalSubdivision||d.countryName||'';
+      const area=d.locality||d.principalSubdivision||'';
+      return city ? (area && area!==city ? city+', '+area : city) : '';
+    }catch(e){ return ''; }
+  }
+  window.radsFetchNearestCity = async (id, idx)=>{
+    const j=cloudData.jobs.find(x=>x.id===id); const b=j?.vehicleBookings?.[idx]; if(!b) return;
+    if(!b.gpsLink) return alert('GPS Link එකක් නෑ - මුලින් GPS Link එක දාන්න.');
+    const coords=extractCoordsFromMapsLink(b.gpsLink);
+    if(!coords) return alert('මේ Link එක Short Link එකක් (goo.gl / maps.app.goo.gl) - ඒකේ Coordinates නෑ.\n\nGoogle Maps එකේ ඒ Link එක Open කරලා, Share → Copy Link කරලා, Full Link එක (maps.google.com ...) දාන්න. එතකොට නගරේ නම තනියම එනවා.');
+    const btnTxt='ලගම නගරේ ගන්නවා...'; 
+    const city=await fetchNearestCity(coords.lat, coords.lon);
+    if(!city) return alert('ලගම නගරේ ගන්න බැරි වුණා - Internet නැද්ද බලන්න. නගරේ නම අතින් ටයිප් කරන්න පුළුවන්.');
+    if(!confirm(`📍 ලගම නගරේ: ${city}\n\nමේ නම Place එකට දාන්නද?`)) return;
+    try{ await commitUpdate('GPS city updated',(state)=>{ const jj=state.jobs.find(x=>x.id===id); const bb=jj?.vehicleBookings?.[idx]; if(bb) bb.place=city; }); }catch(e){ alert(e.message); }
+  };
+  window.radsAutoCityFromLink = async ()=>{
+    const link=(document.getElementById('vb_gps')?.value||'').trim();
+    const placeEl=document.getElementById('vb_place');
+    if(!link) return alert('මුලින් GPS Link එක දාන්න.');
+    const coords=extractCoordsFromMapsLink(link);
+    if(!coords) return alert('මේ Link එක Short Link එකක් - Full Google Maps Link එකක් දාන්න (maps.google.com ...).');
+    placeEl.value='ලගම නගරේ ගන්නවා...';
+    const city=await fetchNearestCity(coords.lat, coords.lon);
+    placeEl.value=city||'';
+    if(!city) alert('ලගම නගරේ ගන්න බැරි වුණා - අතින් ටයිප් කරන්න.');
+  };
+
+  function renderJobDetail(j){
+    const s=jobItemStats(j); const tv=!!ui.jobTvMode; const big=tv?'text-2xl':'text-sm'; const big2=tv?'text-xl':'text-xs'; const bugs=j.bugs||[]; const cons=j.constructors||[];
+    const deleteLine=j.closedDate?('Closed - '+j.closedDate):(j.finish?('Finish: '+j.finish):'-');
+    return `<div class="max-w-7xl mx-auto p-4 space-y-4 ${tv?'bg-black text-white p-6':''}">
+      <div class="flex flex-wrap justify-between gap-2 items-center"><button onclick="radsCloseJobDetail()" class="bg-black text-white px-4 py-2 rounded-xl font-black">← Jobs වලට</button><button onclick="radsToggleJobTv()" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">📺 ${tv?'TV Mode Off':'TV / Monitor Mode'}</button></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border"><div class="flex flex-wrap gap-2 items-center"><span class="bg-black text-white px-2 py-1 rounded font-black">#${txt(j.id)}</span><button onclick="radsExportJobExcel('${txt(j.id)}')" class="bg-green-700 text-white px-3 py-1 rounded-xl font-black">📊 Excel ගන්න</button>${j.steps.JobComplete?`<span class="bg-red-100 px-2 py-1 rounded font-bold">🗑️ මාස 6කින් Delete වෙනවා - ${jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):''} (දවස් ${jobDaysUntilDelete(j)??'-'}ක් තියෙනවා)</span>`:''}<h2 class="${tv?'text-4xl':'text-xl'} font-black">${txt(j.name)}</h2>${j.urgent?'<span class="bg-red-600 text-white px-2 py-1 rounded font-black">🔥 URGENT</span>':''}</div><p class="${big2} font-bold mt-1">Finish: <b class="text-red-600">${txt(j.finish)}</b> | Delete Line: <b>${deleteLine}</b> | ${j.steps.JobComplete?'✅ Closed':'🟡 Running'}</p></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-blue-700 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Branding Total</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.total}</div><div class="${big2}">Boards / Items</div></div>
+        <div class="bg-emerald-600 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Finished</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.finished}</div><div class="${big2}">Artwork ✔ + Print ✔</div></div>
+        <div class="bg-amber-500 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Print Provided</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.printed}</div><div class="${big2}">Print ✔ වැටුණ ඒවා</div></div>
+        <div class="bg-red-600 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Pendings</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.pending}</div><div class="${big2}">ඉතුරු ඒවා</div></div>
+      </div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">👥 Job එක භාර අය - නම Click කරාම විස්තර පෙන්නනවා</h3><div class="flex flex-wrap gap-2"><span class="border rounded-xl px-3 py-2 font-bold">Management: <b>${txt(j.management||j.giver||'-')}</b></span><span class="border rounded-xl px-3 py-2 font-bold">Designer: <b>${txt(staffDisplay(j.designerId,j.designer))}</b></span>${cons.map((c,i)=>`<button onclick="radsShowConstructor('${txt(j.id)}',${i})" class="bg-indigo-100 border border-indigo-400 rounded-xl px-3 py-2 font-bold">👷 ${txt(c.name)} - ${txt(c.phone||'')} - ${txt(c.vehicle||'')} 👁️</button>`).join('')||'<span class="text-gray-500">Constructor කෙනෙක් නෑ</span>'}</div><div class="grid grid-cols-2 md:grid-cols-3 gap-2"><input id="jc_name" placeholder="Constructor නම" class="border rounded-lg px-2 py-2 font-bold" /><input id="jc_phone" placeholder="Phone No" class="border rounded-lg px-2 py-2 font-bold" /><input id="jc_vehicle" placeholder="ගියපු වාහනේ" class="border rounded-lg px-2 py-2 font-bold" /></div><button onclick="radsAddJobConstructor('${txt(j.id)}')" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">+ Constructor දාන්න</button></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🎨 Artwork යටතේ තියෙන Boards / වාහන - එකින් එක ✔</h3><p class="${big2} text-gray-600">Artwork ✔ දුන්නම Artwork Ok. Print කරාට පස්සේ ඒ යටතේම Print ✔ දෙන්න. එකක් හරි ✔ නැත්තන් ඒ Item එක Pending.</p><div class="grid grid-cols-2 md:grid-cols-3 gap-2"><input id="ji_name" placeholder="Board / වාහනේ නම (e.g. Kelani - Board 01)" class="border rounded-lg px-2 py-2 font-bold" /><input id="ji_type" placeholder="වර්ගය (e.g. Flex / Light Board)" class="border rounded-lg px-2 py-2 font-bold" /><input id="ji_size" placeholder="Size (e.g. 10x4)" class="border rounded-lg px-2 py-2 font-bold" /></div><button onclick="radsAddJobItem('${txt(j.id)}')" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-black">+ Artwork Item දාන්න</button><div class="space-y-2">${s.items.length?s.items.map((it,i)=>`<div class="border rounded-xl p-3 flex flex-wrap justify-between gap-2 items-center ${it.artworkOk&&it.printed?'bg-emerald-50':'bg-amber-50'}"><div><b class="${big}">${txt(it.name)}</b> <span class="${big2} text-gray-600">${txt(it.type||'')} ${txt(it.size||'')}</span><div class="${big2}">${it.artworkOk&&it.printed?'✅ Finished':it.artworkOk?'🎨 Artwork Ok - Print ඉතුරුයි':'⏳ Pending'}</div></div><div class="flex gap-2"><button onclick="radsToggleJobItem('${txt(j.id)}',${i},'artworkOk')" class="px-3 py-2 rounded-xl font-black border ${it.artworkOk?'bg-emerald-200 border-emerald-500':'bg-white'}">${it.artworkOk?'✅':'⬜'} Artwork Ok</button><button onclick="radsToggleJobItem('${txt(j.id)}',${i},'printed')" class="px-3 py-2 rounded-xl font-black border ${it.printed?'bg-blue-200 border-blue-500':'bg-white'}">${it.printed?'✅':'⬜'} Print</button><button onclick="radsDeleteJobItem('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl bg-red-100 border border-red-300 font-black">🗑️</button></div></div>`).join(''):`<p class="${big2} text-gray-500">තවම Artwork Items නෑ - උඩින් එකින් එක දාන්න. උදා: Kelani Cable - Matara එකේ Boards 80ක් නම්, Branding Total 80යි, මෙතනින් එකින් එක දාන්න.</p>`}</div></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🚚 Vehicle Booking + 📍 GPS Live Location</h3>
+      <p class="${big2} text-gray-600">Job එකට වාහනයක් Book කරන්න. Book වුණාට පස්සේ Driverගෙන් WhatsApp එකෙන් එවන Live Location Link එක (Google Maps Share Link) GPS එකට දාන්න - එතකොට Management එකට වාහනේ තියෙන තැන Live පෙන්නනවා.</p>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+        <input id="vb_vehicle" placeholder="වාහනේ (e.g. Lorry - ABC-1234)" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_driver" placeholder="Driver නම" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_phone" placeholder="Driver Phone" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_date" type="date" value="${getColomboDate()}" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_time" type="time" class="border rounded-lg px-2 py-2 font-bold" />
+        <div class="flex gap-1"><input id="vb_place" placeholder="📍 තියෙන තැන / නගරය (e.g. Matara)" class="flex-1 border rounded-lg px-2 py-2 font-bold bg-green-50" /><button type="button" onclick="radsAutoCityFromLink()" class="bg-green-600 text-white px-2 py-2 rounded-lg font-black text-xs">📍 ලගම නගරේ</button></div>
+        <input id="vb_gps" placeholder="GPS Link (Google Maps Share Link - optional)" class="border rounded-lg px-2 py-2 font-bold" />
+      </div>
+      <button onclick="radsAddVehicleBooking('${txt(j.id)}')" class="bg-amber-600 text-white px-4 py-2 rounded-xl font-black">+ Vehicle Book කරන්න</button>
+      <div class="space-y-2">${(j.vehicleBookings||[]).length?(j.vehicleBookings||[]).map((b,i)=>`<div class="border rounded-xl p-3 flex flex-wrap justify-between gap-2 items-center ${b.status==='On the Way'?'bg-blue-50':b.status==='Arrived'?'bg-emerald-50':'bg-gray-50'}">
+        <div><b class="${big}">🚚 ${txt(b.vehicle)}</b> <span class="${big2}">Driver: ${txt(b.driver||'-')} | ${txt(b.phone||'')} | ${txt(b.date||'')} ${txt(b.time||'')}</span><div class="${big2}"><b>Status:</b> ${txt(b.status||'Booked')} ${b.gpsLink?` | 📍 GPS Updated: ${txt(b.gpsUpdatedAt||'')}`:''}</div>${b.place?`<div class="mt-1"><span class="inline-block bg-green-600 text-white px-3 py-1 rounded-xl font-black ${tv?'text-2xl':'text-base'}">📍 දැන් ඉන්නේ: ${txt(b.place)}</span></div>`:''}</div>
+        <div class="flex flex-wrap gap-2">
+          ${b.gpsLink?`<button onclick="radsOpenGPS('${txt(b.gpsLink)}')" class="px-3 py-2 rounded-xl font-black bg-green-600 text-white">📍 GPS - තියෙන තැන බලන්න</button>`:`<span class="${big2} text-gray-500">GPS Link නෑ</span>`}
+          <button onclick="radsUpdateVehicleGPS('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl font-black border bg-white">📍 GPS Update</button>
+          ${b.gpsLink?`<button onclick="radsFetchNearestCity('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl font-black border bg-green-100 border-green-400">📍 ලගම නගරේ ගන්න</button>`:''}
+          <select onchange="radsSetVehicleStatus('${txt(j.id)}',${i},this.value)" class="border rounded-lg px-2 py-2 font-bold"><option ${b.status==='Booked'?'selected':''}>Booked</option><option ${b.status==='On the Way'?'selected':''}>On the Way</option><option ${b.status==='Arrived'?'selected':''}>Arrived</option><option ${b.status==='Returned'?'selected':''}>Returned</option><option ${b.status==='Cancelled'?'selected':''}>Cancelled</option></select>
+          <button onclick="radsDeleteVehicleBooking('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl bg-red-100 border border-red-300 font-black">🗑️</button>
+        </div></div>`).join(''):`<p class="${big2} text-gray-500">තවම Vehicle Book කරලා නෑ - උඩින් Book කරන්න.</p>`}</div>
+      </div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🐞 Bugs / Pendings</h3><div class="flex gap-2"><input id="jb_bug" placeholder="Bug / ප්‍රශ්නේ දාන්න" class="flex-1 border rounded-lg px-2 py-2 font-bold" /><button onclick="radsAddJobBug('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">+ Bug</button></div>${bugs.length?bugs.map((b,i)=>`<div class="border rounded-xl p-2 flex justify-between gap-2"><span>🐞 ${txt(b.text)} <span class="text-gray-500 text-xs">- ${txt(b.by||'')} ${txt(b.date||'')}</span></span><button onclick="radsDeleteJobBug('${txt(j.id)}',${i})" class="text-red-700 font-black">🗑️</button></div>`).join(''):'<p class="text-gray-500">Bugs නෑ ✅</p>'}</div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border flex flex-wrap gap-2 items-center justify-between"><span class="font-black">Delete Line: <b>${deleteLine}</b></span><div class="flex gap-2">${isBossOrFamily(ui.user)?`<button onclick="radsCloseJobLine('${txt(j.id)}')" class="bg-black text-white px-4 py-2 rounded-xl font-black">✅ Job Closed කරන්න</button>`:''}${isBossOrFamily(ui.user)?`<button onclick="radsDeleteJob('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">🗑️ Job Delete</button>`:''}</div></div>
+    </div>`;
+  }
+
+
+  // ===== V35 Finished Job - Auto Delete after 6 months + Excel =====
+  function jobDeleteDate(j){
+    const base=j.closedDate||j.finish||j.date; if(!base) return null;
+    const d=new Date(base); if(isNaN(d)) return null; d.setMonth(d.getMonth()+6); return d;
+  }
+  function jobDaysUntilDelete(j){
+    const dd=jobDeleteDate(j); if(!dd) return null;
+    const today=new Date(getColomboDate()); today.setHours(0,0,0,0); dd.setHours(0,0,0,0);
+    return Math.ceil((dd-today)/86400000);
+  }
+  function csvCell(v){ const s=String(v??''); return '"'+s.replace(/"/g,'""')+'"'; }
+  function downloadExcelCSV(filename, rows){
+    const csv=rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }
+  function jobToExcelRows(j){
+    const s=jobItemStats(j); const rows=[];
+    rows.push(['RADS - Finished Job Report']);
+    rows.push(['Job ID',j.id,'Job Name',j.name]);
+    rows.push(['Bill No',j.billNo||'','Category',j.cat||'']);
+    rows.push(['Start Date',j.date||'','Finish Date',j.finish||'','Closed Date',j.closedDate||'']);
+    rows.push(['Delete Date (Finish + 6 Months)',jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):'','Management',j.management||j.giver||'']);
+    rows.push(['Designer',staffDisplay(j.designerId,j.designer),'Constructor',j.constructor||'']);
+    rows.push(['Branding Total',s.total,'Finished',s.finished,'Print Provided',s.printed,'Pendings',s.pending]);
+    rows.push([]);
+    rows.push(['--- Artwork Items ---']);
+    rows.push(['No','Board / Vehicle Name','Type','Size','Artwork Ok','Print','Status']);
+    (j.items||[]).forEach((it,i)=>rows.push([i+1,it.name||'',it.type||'',it.size||'',it.artworkOk?'Yes':'No',it.printed?'Yes':'No',it.artworkOk&&it.printed?'Finished':'Pending']));
+    rows.push([]);
+    rows.push(['--- Vehicle Bookings + GPS ---']);
+    rows.push(['Vehicle','Driver','Phone','Date','Time','Place / City','GPS Link','Status']);
+    (j.vehicleBookings||[]).forEach(b=>rows.push([b.vehicle||'',b.driver||'',b.phone||'',b.date||'',b.time||'',b.place||'',b.gpsLink||'',b.status||'']));
+    rows.push([]);
+    rows.push(['--- Constructors ---']);
+    rows.push(['Name','Phone','Vehicle']);
+    (j.constructors||[]).forEach(c=>rows.push([c.name||'',c.phone||'',c.vehicle||'']));
+    rows.push([]);
+    rows.push(['--- Bugs ---']);
+    rows.push(['Bug','By','Date']);
+    (j.bugs||[]).forEach(b=>rows.push([b.text||'',b.by||'',b.date||'']));
+    rows.push([]);
+    return rows;
+  }
+  window.radsExportJobExcel = (id)=>{
+    const j=cloudData.jobs.find(x=>x.id===id) || (cloudData.finishedJobsArchive||[]).find(x=>x.id===id);
+    if(!j) return alert('Job එක හමු වුණේ නැහැ.');
+    downloadExcelCSV(`RADS-Job-${j.id}-${(j.name||'Job').replace(/[^A-Za-z0-9]+/g,'-')}.csv`, jobToExcelRows(j));
+  };
+  window.radsExportFinishedJobsExcel = ()=>{
+    const fin=cloudData.jobs.filter(x=>x.steps?.JobComplete && !x.deletedAt);
+    if(!fin.length) return alert('Finished Jobs නෑ.');
+    const rows=[['RADS - All Finished Jobs']];
+    rows.push(['Job ID','Job Name','Bill No','Finish','Closed','Delete Date (Finish+6M)','Days Left','Branding Total','Finished','Print','Pending','Management','Designer']);
+    fin.forEach(j=>{ const s=jobItemStats(j); const dd=jobDeleteDate(j); rows.push([j.id,j.name,j.billNo||'',j.finish||'',j.closedDate||'',dd?dd.toISOString().slice(0,10):'',jobDaysUntilDelete(j)??'',s.total,s.finished,s.printed,s.pending,j.management||j.giver||'',staffDisplay(j.designerId,j.designer)]); });
+    rows.push([]); rows.push(['--- Full Details (per job) ---']);
+    fin.forEach(j=>{ rows.push([]); rows.push(...jobToExcelRows(j)); });
+    downloadExcelCSV('RADS-Finished-Jobs.csv', rows);
+  };
+  window.radsExportArchiveExcel = ()=>{
+    const arc=cloudData.finishedJobsArchive||[];
+    if(!arc.length) return alert('6 Months පස්සේ Delete වුණ Jobs Archive එක හිස්යි.');
+    const rows=[['RADS - Deleted (After 6 Months) Jobs Archive']];
+    rows.push(['Job ID','Job Name','Bill No','Finish','Closed','Deleted Date']);
+    arc.forEach(j=>rows.push([j.id,j.name,j.billNo||'',j.finish||'',j.closedDate||'',j.autoDeletedAt||'']));
+    rows.push([]); rows.push(['--- Full Details ---']);
+    arc.forEach(j=>{ rows.push([]); rows.push(...jobToExcelRows(j)); });
+    downloadExcelCSV('RADS-Deleted-Jobs-Archive.csv', rows);
+  };
+  async function autoDeleteFinishedJobs(){
+    if(window.__radsAutoDelDone) return; window.__radsAutoDelDone=true;
+    try{
+      const expired=cloudData.jobs.filter(j=>j.steps?.JobComplete && !j.deletedAt && jobDeleteDate(j) && jobDaysUntilDelete(j)<=0);
+      if(!expired.length) return;
+      await commitUpdate('Finished jobs auto-deleted after 6 months',(state)=>{
+        (state.finishedJobsArchive||=[]);
+        expired.forEach(j=>{
+          const idx=state.jobs.findIndex(x=>x.id===j.id); if(idx<0) return;
+          const copy=JSON.parse(JSON.stringify(state.jobs[idx])); copy.autoDeletedAt=getColomboDate(); copy.deletedAt=getColomboDate();
+          state.finishedJobsArchive.push(copy);
+          state.jobs.splice(idx,1);
+        });
+      });
+      alert(`🗑️ මාස 6ක් පිරිණු Finished Jobs ${expired.length}ක් Auto Delete වුණා.\n\n${expired.map(j=>`#${j.id} ${j.name}`).join('\n')}\n\nExcel එක ඕනේ නම් Jobs Page එකේ "Deleted Archive Excel" Button එකෙන් ගන්න පුළුවන්.`);
+    }catch(e){ /* silent - will retry next load */ window.__radsAutoDelDone=false; }
+  }
+
   function renderJobs() {
+    autoDeleteFinishedJobs();
+    if(ui.jobDetailId){ const dj=cloudData.jobs.find(x=>x.id===ui.jobDetailId); if(dj) return renderJobDetail(dj); ui.jobDetailId=null; }
     const designerMode = isDesignerOnly(ui.user);
     const stepKeys = ['Mashimant', 'Quotation', 'JobStart', 'DesignerSelect', 'ArtworkOk', 'Print', 'Constructor', 'WorkStart', 'JobComplete', 'Invoice', 'Payment'];
 
@@ -2844,9 +3088,13 @@ window.withdrawMyTeaMoney = async (staffId) => {
                 <option value="">Designer තෝරන්න</option>
                 ${cloudData.staff.filter(s=>s.role==='Designer'&&!s.disabled).map(s=>`<option value="${txt(s.id)}">${txt(s.name)}</option>`).join('')}
               </select>
+              <label class="text-xs font-bold">Management (Job එක භාර Management)<input id="nj_management" type="text" placeholder="Management නම" class="w-full border rounded-lg px-2.5 py-1.5" /></label>
+              <label class="text-xs font-bold">Branding Total (Boards ගාන)<input id="nj_brandingTotal" type="number" placeholder="e.g. 80" class="w-full border rounded-lg px-2.5 py-1.5" /></label>
               <label class="col-span-2 text-xs font-bold">Constructor Name
                 <input id="nj_constructor" type="text" maxlength="100" placeholder="වැඩේ භාර කෙනාගේ නම" class="mt-1 w-full border rounded-lg px-2.5 py-1.5" />
               </label>
+              <input id="nj_cons_phone" type="text" placeholder="Constructor Phone" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+              <input id="nj_cons_vehicle" type="text" placeholder="ගියපු වාහනේ" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
               <input id="nj_finish" type="date" value="${getColomboDate()}" class="border rounded-lg px-2 py-1.5 text-xs font-bold" />
             </div>
             <div class="flex justify-between items-center pt-1">
@@ -2857,6 +3105,11 @@ window.withdrawMyTeaMoney = async (staffId) => {
         ` : ''}
 
         ${designerMode?'':`<button class="bg-black text-white px-3 py-2 rounded" onclick="ui.myJobsOnly=!ui.myJobsOnly; render()">${ui.myJobsOnly?'සියලු Jobs බලන්න':'මට අදාළ Jobs බලන්න'}</button>`}
+        <div class="flex flex-wrap gap-2">
+          <button onclick="radsExportFinishedJobsExcel()" class="bg-green-700 text-white px-3 py-2 rounded font-black">📊 Finished Jobs Excel</button>
+          <button onclick="radsExportArchiveExcel()" class="bg-gray-700 text-white px-3 py-2 rounded font-black">📊 Deleted (6 Months) Archive Excel (${(cloudData.finishedJobsArchive||[]).length})</button>
+          <span class="text-xs font-bold text-gray-600 self-center">Finished Job එකක් මාස 6කින් තනියම Delete වෙනවා. Delete වෙන්න කලින් Excel ගන්න පුළුවන්, Delete වුණාට පස්සෙත් Archive Excel එකෙන් ගන්න පුළුවන්.</span>
+        </div>
         ${groups.map(([title,jobs])=>`<div class="bg-white p-4 rounded-2xl shadow border space-y-3">
           <h2 class="font-black text-base">${title} (${jobs.length})</h2>
           ${jobs.map(j => {
@@ -2877,6 +3130,11 @@ window.withdrawMyTeaMoney = async (staffId) => {
                     ${isBossOrFamily(ui.user)?`<button type="button" class="text-red-700 underline" onclick="radsDeleteJob(this.dataset.job)" data-job="${txt(j.id)}">Delete Job</button>`:''}
                     <span>Finish: <b class="text-red-600">${txt(j.finish)}</b> | Designer: <b>${txt(staffDisplay(j.designerId,j.designer))}</b> | Added by: <b>${txt(staffDisplay(j.creatorId,j.giver))}</b> · ${txt(j.creatorSection)}</span>
                     ${j.constructor&&j.constructor!=='-'?`<span>Constructor <b>${txt(j.constructor)}</b></span>`:''}
+                     ${(()=>{ const st=jobItemStats(j); return `<span class="bg-blue-100 px-2 py-0.5 rounded">Branding Total: <b>${st.total}</b> | Finished: <b>${st.finished}</b> | Print: <b>${st.printed}</b> | Pending: <b class="text-red-700">${st.pending}</b></span>`; })()}
+                     ${(()=>{ const vb=j.vehicleBookings||[]; const onWay=vb.filter(b=>b.gpsLink&&b.status==='On the Way').length; const places=vb.filter(b=>b.place).map(b=>b.place).join(', '); return vb.length?`<button onclick="radsOpenJobDetail('${txt(j.id)}')" class="bg-green-100 px-2 py-0.5 rounded font-bold">🚚 Vehicle: ${vb.length} ${places?` | 📍 ${places}`:''} ${onWay?` | GPS Live: ${onWay}`:''}</button>`:''; })()}
+                     ${j.steps.JobComplete?`<span class="bg-red-100 px-2 py-0.5 rounded font-bold">🗑️ Delete වෙන්න තියෙන්නේ දවස් ${jobDaysUntilDelete(j)??'-'}ක් ( ${jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):''} )</span>`:''}
+                     <button onclick="radsExportJobExcel('${txt(j.id)}')" class="bg-green-700 text-white px-2 py-0.5 rounded text-[11px]">📊 Excel</button>
+                     <button onclick="radsOpenJobDetail('${txt(j.id)}')" class="bg-black text-white px-2 py-0.5 rounded text-[11px]">👁️ විස්තර / Monitor</button>
                     ${!designerMode ? `<span class="text-cyan-800">🏦 Bank Paid: Rs.${j.bankPaid || 0}</span>` : ''}
                     ${!designerMode ? `<button onclick="addJobBankTransfer(${jIdx})" class="bg-cyan-700 text-white px-2 py-0.5 rounded text-[11px]">🏦 + Bank Transfer</button>` : ''}
                   </div>
