@@ -2935,11 +2935,62 @@ window.withdrawMyTeaMoney = async (staffId) => {
     if(!city) alert('ලගම නගරේ ගන්න බැරි වුණා - අතින් ටයිප් කරන්න.');
   };
 
+
+  // ===== V37 JOB TV OUTPUT ONLY - 20 Jobs, One Line Each, Bottom Ticker =====
+  function renderJobTVOutput(){
+    const running=cloudData.jobs.filter(j=>!j.deletedAt && !j.steps?.JobComplete).slice(0,20);
+    const now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
+    const tickerItems=[];
+    running.forEach(j=>{
+      const s=jobItemStats(j);
+      const cons=(j.constructors||[]).map(c=>c.name).join(' + ')||j.constructor||'-';
+      const vehicles=(j.vehicleBookings||[]).map(b=>`${b.vehicle}${b.place?' @ '+b.place:''}`).join(' | ')||'-';
+      const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'-';
+      tickerItems.push(`🔥 #${j.id} ${j.name} — Finished ${s.finished}/${s.total} | Print ${s.printed} | Pending ${s.pending} | Constructor: ${cons} | Vehicle: ${vehicles} | Location: ${locs} | Deadline: ${j.finish}`);
+    });
+    (cloudData.auditLogs||[]).slice(0,6).forEach(a=>{ if(a.action) tickerItems.push(`📢 ${a.action} — ${a.user||''}`); });
+    const ticker=tickerItems.length?tickerItems.join('    •••    '):'Jobs නෑ - Running Jobs නෑ';
+    return `<div class="fixed inset-0 bg-black text-white flex flex-col overflow-hidden" style="font-family:Arial,sans-serif">
+      <style>@keyframes radsTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}} .rads-ticker-track{display:inline-block;white-space:nowrap;animation:radsTicker 60s linear infinite;}</style>
+      <div class="flex justify-between items-center px-4 py-2 border-b-2 border-red-600">
+        <div class="flex items-center gap-3"><span class="bg-red-600 px-3 py-1 rounded font-black text-lg">RADS</span><span class="font-black text-xl md:text-2xl">🛠️ RUNNING JOBS — LIVE OUTPUT</span><span class="bg-green-600 px-2 py-1 rounded font-black text-sm">● LIVE ${now}</span></div>
+        <div class="flex items-center gap-2"><span class="font-bold text-sm">Running: ${running.length} / 20</span><button onclick="ui.jobTvMode=false; render();" class="bg-white text-black px-3 py-1 rounded font-black text-xs">✕ Exit TV</button></div>
+      </div>
+      <div class="flex px-3 py-1 bg-gray-900 text-[11px] font-black text-gray-300 border-b border-gray-700">
+        <span style="width:6%">JOB</span><span style="width:22%">JOB NAME</span><span style="width:16%">TOTAL / FIN / PRINT / PEND</span><span style="width:16%">CONSTRUCTOR</span><span style="width:16%">LOCATION (GPS)</span><span style="width:14%">VEHICLE NO</span><span style="width:10%">DEADLINE</span>
+      </div>
+      <div class="flex-1 overflow-hidden px-1">
+        ${running.length?running.map(j=>{
+          const s=jobItemStats(j);
+          const cons=(j.constructors||[]).map(c=>c.name).join(' + ')||j.constructor||'-';
+          const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'-';
+          const vehs=(j.vehicleBookings||[]).map(b=>b.vehicle).join(', ')||'-';
+          const pct=s.total?Math.round(s.finished/s.total*100):0;
+          const rowBg=j.urgent?'bg-red-950':s.pending===0?'bg-green-950':'bg-gray-950';
+          return `<div class="flex items-center px-3 border-b border-gray-800 ${rowBg}" style="height:42px">
+            <span style="width:6%" class="font-black">#${txt(j.id)} ${j.urgent?'🔥':''}</span>
+            <span style="width:22%" class="font-black truncate">${txt(j.name)}</span>
+            <span style="width:16%" class="font-bold"><span class="text-blue-300">${s.total}</span> / <span class="text-green-400">${s.finished}</span> / <span class="text-amber-300">${s.printed}</span> / <span class="text-red-400">${s.pending}</span> <span class="text-gray-400">(${pct}%)</span></span>
+            <span style="width:16%" class="font-bold truncate">👷 ${txt(cons)}</span>
+            <span style="width:16%" class="font-black text-green-300 truncate">📍 ${txt(locs)}</span>
+            <span style="width:14%" class="font-bold truncate">🚚 ${txt(vehs)}</span>
+            <span style="width:10%" class="font-black ${j.finish&&j.finish<getColomboDate()?'text-red-400':'text-yellow-300'}">${txt(j.finish||'-')}</span>
+          </div>`;
+        }).join(''):`<div class="p-6 text-center font-black text-xl">Running Jobs නෑ ✅</div>`}
+        ${running.length<20?`<div class="px-3 py-1 text-gray-500 text-xs">Empty slots: ${20-running.length} — Jobs 20ක් වෙනකන් මෙතන හිස්ව තියෙනවා, Screen එකේ Layout එක වෙනස් වෙන්නේ නෑ.</div>`:''}
+      </div>
+      <div class="border-t-2 border-yellow-400 bg-yellow-400 text-black overflow-hidden" style="height:44px">
+        <div class="rads-ticker-track font-black text-base leading-[44px]"><span class="px-4">📢 LIVE UPDATES — ${ticker} &nbsp;&nbsp; ••• &nbsp;&nbsp; ${ticker}</span></div>
+      </div>
+      <div class="px-4 py-1 bg-gray-900 text-[10px] text-gray-400 flex justify-between"><span>TV Mode = Output විතරයි — Edit කරන්න ඕනේ නම් PC එකෙන් Jobs Page එකෙන් කරන්න. Firebase Live Sync නිසා PC එකෙන් දෙන හැම Update එකක්ම මෙතන එසැනින් වෙනස් වෙනවා.</span><span>Management (PC) = Add / Edit / Artwork ✔ / Print ✔ / Vehicle / GPS / Deadline / Delete — ඔක්කොම පුළුවන්</span></div>
+    </div>`;
+  }
+
   function renderJobDetail(j){
     const s=jobItemStats(j); const tv=!!ui.jobTvMode; const big=tv?'text-2xl':'text-sm'; const big2=tv?'text-xl':'text-xs'; const bugs=j.bugs||[]; const cons=j.constructors||[];
     const deleteLine=j.closedDate?('Closed - '+j.closedDate):(j.finish?('Finish: '+j.finish):'-');
     return `<div class="max-w-7xl mx-auto p-4 space-y-4 ${tv?'bg-black text-white p-6':''}">
-      <div class="flex flex-wrap justify-between gap-2 items-center"><button onclick="radsCloseJobDetail()" class="bg-black text-white px-4 py-2 rounded-xl font-black">← Jobs වලට</button><button onclick="radsToggleJobTv()" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">📺 ${tv?'TV Mode Off':'TV / Monitor Mode'}</button></div>
+      <div class="flex flex-wrap justify-between gap-2 items-center"><button onclick="radsCloseJobDetail()" class="bg-black text-white px-4 py-2 rounded-xl font-black">← Jobs වලට</button><button onclick="radsToggleJobTv()" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">📺 ${tv?'TV Mode Off':'TV (මේ Job එක විතරයි)'}</button></div>
       <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border"><div class="flex flex-wrap gap-2 items-center"><span class="bg-black text-white px-2 py-1 rounded font-black">#${txt(j.id)}</span><button onclick="radsExportJobExcel('${txt(j.id)}')" class="bg-green-700 text-white px-3 py-1 rounded-xl font-black">📊 Excel ගන්න</button>${j.steps.JobComplete?`<span class="bg-red-100 px-2 py-1 rounded font-bold">🗑️ මාස 6කින් Delete වෙනවා - ${jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):''} (දවස් ${jobDaysUntilDelete(j)??'-'}ක් තියෙනවා)</span>`:''}<h2 class="${tv?'text-4xl':'text-xl'} font-black">${txt(j.name)}</h2>${j.urgent?'<span class="bg-red-600 text-white px-2 py-1 rounded font-black">🔥 URGENT</span>':''}</div><p class="${big2} font-bold mt-1">Finish: <b class="text-red-600">${txt(j.finish)}</b> | Delete Line: <b>${deleteLine}</b> | ${j.steps.JobComplete?'✅ Closed':'🟡 Running'}</p></div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="bg-blue-700 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Branding Total</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.total}</div><div class="${big2}">Boards / Items</div></div>
@@ -3066,6 +3117,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
   function renderJobs() {
     autoDeleteFinishedJobs();
+    if(ui.jobTvMode && !ui.jobDetailId) return renderJobTVOutput();
     if(ui.jobDetailId){ const dj=cloudData.jobs.find(x=>x.id===ui.jobDetailId); if(dj) return renderJobDetail(dj); ui.jobDetailId=null; }
     const designerMode = isDesignerOnly(ui.user);
     const stepKeys = ['Mashimant', 'Quotation', 'JobStart', 'DesignerSelect', 'ArtworkOk', 'Print', 'Constructor', 'WorkStart', 'JobComplete', 'Invoice', 'Payment'];
@@ -3106,6 +3158,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
         ${designerMode?'':`<button class="bg-black text-white px-3 py-2 rounded" onclick="ui.myJobsOnly=!ui.myJobsOnly; render()">${ui.myJobsOnly?'සියලු Jobs බලන්න':'මට අදාළ Jobs බලන්න'}</button>`}
         <div class="flex flex-wrap gap-2">
+          <button onclick="ui.jobTvMode=true; render();" class="bg-black text-white px-4 py-2 rounded font-black">📺 TV Output - Jobs 20 (Output විතරයි)</button>
           <button onclick="radsExportFinishedJobsExcel()" class="bg-green-700 text-white px-3 py-2 rounded font-black">📊 Finished Jobs Excel</button>
           <button onclick="radsExportArchiveExcel()" class="bg-gray-700 text-white px-3 py-2 rounded font-black">📊 Deleted (6 Months) Archive Excel (${(cloudData.finishedJobsArchive||[]).length})</button>
           <span class="text-xs font-bold text-gray-600 self-center">Finished Job එකක් මාස 6කින් තනියම Delete වෙනවා. Delete වෙන්න කලින් Excel ගන්න පුළුවන්, Delete වුණාට පස්සෙත් Archive Excel එකෙන් ගන්න පුළුවන්.</span>
