@@ -217,14 +217,14 @@
   import { getFirestore, doc, setDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
-    apiKey: "AIzaSyBKvn1xcoyR8DhCIXUG5HWOOw0_7CD_41c",
-    authDomain: "rads-sharing.firebaseapp.com",
-    projectId: "rads-sharing",
-    storageBucket: "rads-sharing.firebasestorage.app",
-    messagingSenderId: "18912563903",
-    appId: "1:18912563903:web:5b99cd20f9d6dff43a2c0a",
-    measurementId: "G-01X7TRJTRX"
-  };
+  apiKey: "AIzaSyDdtz184sCq307GqK_8JSdwT-COvfeyN-o",
+  authDomain: "rads-system-1db34.firebaseapp.com",
+  projectId: "rads-system-1db34",
+  storageBucket: "rads-system-1db34.firebasestorage.app",
+  messagingSenderId: "1036963759952",
+  appId: "1:1036963759952:web:4e52310ef0986bcd890e55",
+  measurementId: "G-0GK17WLD42"
+};
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
@@ -5385,7 +5385,7 @@ window.render = render;
   <div class="rads-app-heading"><h2 id="radsGetAppTitle" style="font-weight:900;font-size:18px">Get RADS</h2><form method="dialog"><button style="border:1px solid #ddd;padding:6px 10px;border-radius:8px;font-weight:800" aria-label="Close">✕</button></form></div>
   <p style="font-size:12px;color:#555;margin:4px 0">ROSHAN ADVERTISING SERVICES App එක Phone එකට Install කරන්න</p>
   <div class="rads-app-tabs">
-    <button id="radsAndroid" type="button" aria-pressed="false">🤖 Android Users</button>
+    <button id="radsAndroid" type="button" aria-pressed="false">📲 Install - Android</button>
     <button id="radsApple" type="button" aria-pressed="false">🍎 Apple Users</button>
   </div>
   <p id="radsInstallStatus" role="status" style="font-size:12px;color:#333;min-height:18px"></p>
@@ -5416,7 +5416,7 @@ window.render = render;
  apple.addEventListener("click",()=>{ select("apple"); safari.href=appleMobile&&!inSafari&&appUrl.protocol==="https:" ? "x-safari-"+appUrl.href : appUrl.href; });
  safari.addEventListener("click",e=>{ if(!appleMobile||!inSafari) return; e.preventDefault(); status.textContent="You’re already in Safari. Tap Share → Add to Home Screen."; });
  document.getElementById("radsCopyLink").addEventListener("click",async ()=>{ try{ await navigator.clipboard.writeText(appUrl.href); status.textContent="Link copied. Paste it into Safari."; }catch{ status.textContent="RADS link: "+appUrl.href; } });
- android.addEventListener("click",async ()=>{ select("android"); if(isInstalled()){ status.textContent="RADS is already installed."; return; } if(!promptEvent){ status.textContent="Open RADS in Chrome on Android, then tap ⋮ → Install app or Add to Home screen."; return; } const ev=promptEvent; promptEvent=null; try{ await ev.prompt(); const ch=await ev.userChoice; if(ch.outcome==="accepted") dialog.close(); else status.textContent="Install from Chrome’s ⋮ menu when you’re ready."; }catch{ status.textContent="Open Chrome’s ⋮ menu and choose Install app or Add to Home screen."; } });
+ android.addEventListener("click",async ()=>{ select("android"); if(isInstalled()){ status.textContent="RADS is already installed."; return; } if(!promptEvent){ status.textContent="Chrome එකේ ⋮ → Install app / Add to Home screen ඔබන්න. (manifest.json + sw.js අලුත් Repo එකට දැම්මම, මේ Button එකෙන්ම Install Prompt එක එනවා)"; return; } const ev=promptEvent; promptEvent=null; try{ await ev.prompt(); const ch=await ev.userChoice; if(ch.outcome==="accepted") dialog.close(); else status.textContent="Install from Chrome’s ⋮ menu when you’re ready."; }catch{ status.textContent="Open Chrome’s ⋮ menu and choose Install app or Add to Home screen."; } });
  window.addEventListener("appinstalled",()=>{ installed=true; promptEvent=null; if(dialog.open) dialog.close(); });
  if("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(()=>{}); }
 })();
