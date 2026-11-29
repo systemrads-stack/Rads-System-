@@ -2936,53 +2936,57 @@ window.withdrawMyTeaMoney = async (staffId) => {
   };
 
 
-  // ===== V37 JOB TV OUTPUT ONLY - 20 Jobs, One Line Each, Bottom Ticker =====
+  // ===== V38 JOB TV - BEAUTIFUL MONITOR, Separate Cards =====
   function renderJobTVOutput(){
     const running=cloudData.jobs.filter(j=>!j.deletedAt && !j.steps?.JobComplete).slice(0,20);
     const now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
+    const today=getColomboDate();
+    const urgentCount=running.filter(j=>j.urgent).length;
+    const totalPending=running.reduce((s,j)=>s+jobItemStats(j).pending,0);
+    const totalFinished=running.reduce((s,j)=>s+jobItemStats(j).finished,0);
     const tickerItems=[];
     running.forEach(j=>{
       const s=jobItemStats(j);
       const cons=(j.constructors||[]).map(c=>c.name).join(' + ')||j.constructor||'-';
       const vehicles=(j.vehicleBookings||[]).map(b=>`${b.vehicle}${b.place?' @ '+b.place:''}`).join(' | ')||'-';
       const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'-';
-      tickerItems.push(`🔥 #${j.id} ${j.name} — Finished ${s.finished}/${s.total} | Print ${s.printed} | Pending ${s.pending} | Constructor: ${cons} | Vehicle: ${vehicles} | Location: ${locs} | Deadline: ${j.finish}`);
+      tickerItems.push(`#${j.id} ${j.name} — Finished ${s.finished}/${s.total} • Constructor: ${cons} • Vehicle: ${vehicles} • Location: ${locs} • Deadline: ${j.finish}`);
     });
-    (cloudData.auditLogs||[]).slice(0,6).forEach(a=>{ if(a.action) tickerItems.push(`📢 ${a.action} — ${a.user||''}`); });
-    const ticker=tickerItems.length?tickerItems.join('    •••    '):'Jobs නෑ - Running Jobs නෑ';
-    return `<div class="fixed inset-0 bg-black text-white flex flex-col overflow-hidden" style="font-family:Arial,sans-serif">
-      <style>@keyframes radsTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}} .rads-ticker-track{display:inline-block;white-space:nowrap;animation:radsTicker 60s linear infinite;}</style>
-      <div class="flex justify-between items-center px-4 py-2 border-b-2 border-red-600">
-        <div class="flex items-center gap-3"><span class="bg-red-600 px-3 py-1 rounded font-black text-lg">RADS</span><span class="font-black text-xl md:text-2xl">🛠️ RUNNING JOBS — LIVE OUTPUT</span><span class="bg-green-600 px-2 py-1 rounded font-black text-sm">● LIVE ${now}</span></div>
-        <div class="flex items-center gap-2"><span class="font-bold text-sm">Running: ${running.length} / 20</span><button onclick="ui.jobTvMode=false; render();" class="bg-white text-black px-3 py-1 rounded font-black text-xs">✕ Exit TV</button></div>
+    const ticker=tickerItems.length?tickerItems.join('    ✦    '):'Running Jobs නෑ';
+    return `<div class="fixed inset-0 flex flex-col overflow-hidden" style="font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#0f172a 100%);color:white">
+      <style>@keyframes radsTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}} .rads-ticker-track{display:inline-block;white-space:nowrap;animation:radsTicker 55s linear infinite;} .tv-card{border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);}</style>
+      <div class="flex justify-between items-center px-5 py-3">
+        <div class="flex items-center gap-3"><div class="bg-red-600 px-4 py-2 rounded-2xl font-black text-xl shadow-lg">RADS</div><div><div class="font-black text-2xl leading-none">RUNNING JOBS</div><div class="text-[11px] text-indigo-200 font-bold tracking-widest">LIVE MONITOR • MEDIRIGIRIYA • ${today}</div></div></div>
+        <div class="flex items-center gap-2">
+          <span class="bg-white/10 border border-white/20 px-3 py-1.5 rounded-full font-black text-sm">🛠️ Running ${running.length}</span>
+          <span class="bg-amber-400 text-black px-3 py-1.5 rounded-full font-black text-sm">🔥 Urgent ${urgentCount}</span>
+          <span class="bg-emerald-400 text-black px-3 py-1.5 rounded-full font-black text-sm">✅ Finished ${totalFinished}</span>
+          <span class="bg-red-500 px-3 py-1.5 rounded-full font-black text-sm">⏳ Pending ${totalPending}</span>
+          <span class="bg-green-500 px-3 py-1.5 rounded-full font-black text-sm">● LIVE ${now}</span>
+          <button onclick="ui.jobTvMode=false; render();" class="bg-white text-black px-3 py-1.5 rounded-full font-black text-xs">✕ Exit</button>
+        </div>
       </div>
-      <div class="flex px-3 py-1 bg-gray-900 text-[11px] font-black text-gray-300 border-b border-gray-700">
-        <span style="width:6%">JOB</span><span style="width:22%">JOB NAME</span><span style="width:16%">TOTAL / FIN / PRINT / PEND</span><span style="width:16%">CONSTRUCTOR</span><span style="width:16%">LOCATION (GPS)</span><span style="width:14%">VEHICLE NO</span><span style="width:10%">DEADLINE</span>
-      </div>
-      <div class="flex-1 overflow-hidden px-1">
-        ${running.length?running.map(j=>{
+      <div class="flex-1 px-4 pb-2 grid grid-cols-4 gap-3" style="grid-template-rows:repeat(5,1fr)">
+        ${running.map(j=>{
           const s=jobItemStats(j);
           const cons=(j.constructors||[]).map(c=>c.name).join(' + ')||j.constructor||'-';
-          const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'-';
-          const vehs=(j.vehicleBookings||[]).map(b=>b.vehicle).join(', ')||'-';
+          const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'—';
+          const vehs=(j.vehicleBookings||[]).map(b=>b.vehicle).join(', ')||'—';
           const pct=s.total?Math.round(s.finished/s.total*100):0;
-          const rowBg=j.urgent?'bg-red-950':s.pending===0?'bg-green-950':'bg-gray-950';
-          return `<div class="flex items-center px-3 border-b border-gray-800 ${rowBg}" style="height:42px">
-            <span style="width:6%" class="font-black">#${txt(j.id)} ${j.urgent?'🔥':''}</span>
-            <span style="width:22%" class="font-black truncate">${txt(j.name)}</span>
-            <span style="width:16%" class="font-bold"><span class="text-blue-300">${s.total}</span> / <span class="text-green-400">${s.finished}</span> / <span class="text-amber-300">${s.printed}</span> / <span class="text-red-400">${s.pending}</span> <span class="text-gray-400">(${pct}%)</span></span>
-            <span style="width:16%" class="font-bold truncate">👷 ${txt(cons)}</span>
-            <span style="width:16%" class="font-black text-green-300 truncate">📍 ${txt(locs)}</span>
-            <span style="width:14%" class="font-bold truncate">🚚 ${txt(vehs)}</span>
-            <span style="width:10%" class="font-black ${j.finish&&j.finish<getColomboDate()?'text-red-400':'text-yellow-300'}">${txt(j.finish||'-')}</span>
+          const status = j.urgent ? {bg:'linear-gradient(135deg,#7f1d1d,#ef4444)', badge:'🔥 URGENT', badgeBg:'#fbbf24', badgeTx:'#000'} : s.pending===0 ? {bg:'linear-gradient(135deg,#064e3b,#10b981)', badge:'✅ DONE SOON', badgeBg:'#a7f3d0', badgeTx:'#000'} : {bg:'linear-gradient(135deg,#1e293b,#334155)', badge:'🟡 RUNNING', badgeBg:'#fde68a', badgeTx:'#000'};
+          const barColor = pct>=80?'#22c55e':pct>=40?'#f59e0b':'#ef4444';
+          return `<div class="tv-card" style="background:${status.bg}">
+            <div class="flex justify-between items-start gap-2"><span class="font-black text-base leading-tight truncate">${txt(j.name)}</span><span class="shrink-0 px-2 py-0.5 rounded-full font-black text-[10px]" style="background:${status.badgeBg};color:${status.badgeTx}">${status.badge}</span></div>
+            <div class="flex items-center gap-2"><span class="text-[11px] font-black bg-black/30 px-2 py-0.5 rounded-full">#${txt(j.id)}</span><span class="text-[11px] font-bold text-white/80">Deadline: <b class="text-white">${txt(j.finish||'-')}</b></span></div>
+            <div><div class="flex justify-between text-[11px] font-black"><span>Progress ${pct}%</span><span>${s.finished}/${s.total} Finished</span></div><div class="h-2 bg-black/30 rounded-full overflow-hidden mt-1"><div class="h-full rounded-full" style="width:${pct}%;background:${barColor}"></div></div></div>
+            <div class="grid grid-cols-3 gap-1 text-center"><div class="bg-black/25 rounded-lg py-1"><div class="text-[9px] font-bold text-white/70">TOTAL</div><div class="font-black">${s.total}</div></div><div class="bg-black/25 rounded-lg py-1"><div class="text-[9px] font-bold text-white/70">PRINT</div><div class="font-black">${s.printed}</div></div><div class="bg-red-500/80 rounded-lg py-1"><div class="text-[9px] font-bold">PENDING</div><div class="font-black">${s.pending}</div></div></div>
+            <div class="text-[11px] leading-snug space-y-0.5"><div class="truncate">👷 <b>${txt(cons)}</b></div><div class="truncate">📍 <b class="text-green-300">${txt(locs)}</b></div><div class="truncate">🚚 <b>${txt(vehs)}</b></div></div>
           </div>`;
-        }).join(''):`<div class="p-6 text-center font-black text-xl">Running Jobs නෑ ✅</div>`}
-        ${running.length<20?`<div class="px-3 py-1 text-gray-500 text-xs">Empty slots: ${20-running.length} — Jobs 20ක් වෙනකන් මෙතන හිස්ව තියෙනවා, Screen එකේ Layout එක වෙනස් වෙන්නේ නෑ.</div>`:''}
+        }).join('')}
+        ${Array.from({length:Math.max(0,20-running.length)}).map(()=>`<div class="tv-card" style="background:rgba(255,255,255,.04);border:1.5px dashed rgba(255,255,255,.25);align-items:center;justify-content:center"><span class="text-white/40 font-black text-sm">— Empty Slot —</span><span class="text-white/30 text-[11px]">Job එකක් ආවම මෙතන වැටෙනවා</span></div>`).join('')}
       </div>
-      <div class="border-t-2 border-yellow-400 bg-yellow-400 text-black overflow-hidden" style="height:44px">
-        <div class="rads-ticker-track font-black text-base leading-[44px]"><span class="px-4">📢 LIVE UPDATES — ${ticker} &nbsp;&nbsp; ••• &nbsp;&nbsp; ${ticker}</span></div>
-      </div>
-      <div class="px-4 py-1 bg-gray-900 text-[10px] text-gray-400 flex justify-between"><span>TV Mode = Output විතරයි — Edit කරන්න ඕනේ නම් PC එකෙන් Jobs Page එකෙන් කරන්න. Firebase Live Sync නිසා PC එකෙන් දෙන හැම Update එකක්ම මෙතන එසැනින් වෙනස් වෙනවා.</span><span>Management (PC) = Add / Edit / Artwork ✔ / Print ✔ / Vehicle / GPS / Deadline / Delete — ඔක්කොම පුළුවන්</span></div>
+      <div class="mx-4 mb-2 bg-white text-black rounded-full overflow-hidden flex items-center" style="height:38px"><span class="bg-red-600 text-white px-4 h-full flex items-center font-black text-sm shrink-0">📢 LIVE</span><div class="overflow-hidden flex-1"><div class="rads-ticker-track font-bold text-[13px] leading-[38px]"><span class="px-2">${ticker} &nbsp; ✦ &nbsp; ${ticker}</span></div></div></div>
+      <div class="px-5 pb-2 text-[10px] text-white/50 flex justify-between"><span>TV = Output විතරයි — Edit කරන්න PC එකෙන් Jobs Page එකෙන්</span><span>Firebase Live Sync — PC එකෙන් දෙන හැම Update එකක්ම මෙතන එසැනින්</span></div>
     </div>`;
   }
 
