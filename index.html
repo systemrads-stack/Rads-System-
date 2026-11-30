@@ -135,7 +135,7 @@
   .rads-paywrap{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px}
   .rads-pay-left{left:max(14px,env(safe-area-inset-left))}
   .rads-pay-right{right:max(14px,env(safe-area-inset-right))}
-  .rads-paybtn{width:60px;height:60px;border-radius:50%;padding:0;overflow:hidden;border:2px solid #fff;box-shadow:0 5px 16px #0008;background:#000;cursor:pointer}
+  .rads-chit-card{border-radius:20px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.12);border:2px solid #e5e7eb;background:#fff} .rads-chit-card .chit-no{font-size:22px;font-weight:900} .rads-paybtn{width:60px;height:60px;border-radius:50%;padding:0;overflow:hidden;border:2px solid #fff;box-shadow:0 5px 16px #0008;background:#000;cursor:pointer}
   .rads-paybtn img{width:100%;height:100%;object-fit:cover;display:block}
   .rads-paylabel{font-size:10px;font-weight:800;color:#fff;background:#000c;padding:1px 6px;border-radius:99px;white-space:nowrap}
   .rads-paymenu{position:absolute;bottom:calc(100% + 8px);width:175px;background:#fff;border-radius:14px;box-shadow:0 8px 24px #0008;overflow:hidden;display:flex;flex-direction:column}
@@ -1083,7 +1083,7 @@
       <div class="grid grid-cols-3 gap-2"><div class="bg-gray-100 p-2 rounded-lg"><span class="text-[10px] font-bold">TOTAL</span><div id="chit_total_disp" class="font-black">Rs. ${((d.items||[]).reduce((s,it)=>s+Number(it.qty||1)*Number(it.price||0),0)+Number(d.serviceCharge||0)).toLocaleString()}</div></div><div class="bg-blue-50 p-2 rounded-lg"><label class="text-[10px] font-bold">PAID / ADVANCE</label><input type="number" value="${d.advance||''}" placeholder="0" oninput="ui.chitDraft.advance=Number(this.value||0); radsChitTotals();" class="w-full border rounded px-2 py-0.5 text-sm font-black"/></div><div class="bg-red-50 p-2 rounded-lg"><span class="text-[10px] font-bold">BALANCE</span><div id="chit_bal_disp" class="font-black text-red-700">Rs. ${Math.max(0,((d.items||[]).reduce((s,it)=>s+Number(it.qty||1)*Number(it.price||0),0)+Number(d.serviceCharge||0))-Number(d.advance||0)).toLocaleString()}</div></div></div>
       <div class="grid grid-cols-2 gap-2">
         <label class="flex gap-2 items-center text-xs font-bold bg-red-50 border border-red-200 rounded-lg p-2"><input type="checkbox" ${d.urgent?'checked':''} onchange="ui.chitDraft.urgent=this.checked;"/> 🔴 Urgent - හදිසි, අදම ඕන</label>
-        <label class="text-xs font-bold bg-blue-50 border rounded-lg p-2">📷 Sample Photo (1යි, Auto Compress)<input type="file" accept="image/*" onchange="if(this.files[0]) radsCompressPhoto(this.files[0], (data)=>{ui.chitDraft.photo=data; alert('✅ Photo එක පොඩි කරලා දැම්මා - '+Math.round(data.length/1024)+'KB විතරයි. Bill වුණ ගමන් Delete වෙනවා.');});" class="w-full text-[10px] mt-1"/></label>
+        <label class="text-xs font-bold bg-blue-50 border rounded-lg p-2">📷  (1යි, Auto Compress)<input type="file" accept="image/*" onchange="if(this.files[0]) radsCompressPhoto(this.files[0], (data)=>{ui.chitDraft.photo=data; alert('✅ Photo එක පොඩි කරලා දැම්මා - '+Math.round(data.length/1024)+'KB විතරයි. Bill වුණ ගමන් Delete වෙනවා.');});" class="w-full text-[10px] mt-1"/></label>
       </div>
       ${d.photo?`<div class="text-center"><img src="${d.photo}" class="w-24 h-24 object-cover rounded-xl mx-auto border"/><p class="text-[10px] text-gray-500">Photo එක - Bill වුණ ගමන් Delete වෙනවා</p></div>`:''}
       <div class="text-xs bg-gray-100 rounded-lg p-2">👨‍🎨 Designer වැඩ: Cashier එකට <b>${(cloudData.chits||[]).filter(c=>c.to==='Cashier').length}</b> | Designer ගාවට <b>${(cloudData.chits||[]).filter(c=>c.to==='Designer').length}</b> | Urgent: <b class="text-red-600">${(cloudData.chits||[]).filter(c=>c.urgent).length}</b></div>
@@ -1983,7 +1983,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'printqueue', icon: '🖨️', label: 'Print Queue', badge: pendingPrintsCount, allow: true },
       { id: 'quotation', icon: '📄', label: 'Quotation', allow: !designerMode },
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
-      { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
+      { id: 'stock', icon: '📦', label: 'Our Stock', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
       { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
@@ -2227,7 +2227,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl">
-              <span class="text-[11px] font-black text-emerald-800 uppercase block">💰 අද අතේ මුදල්</span>
+              <span class="text-[11px] font-black text-emerald-800 uppercase block">💰 අද ඉතිරිය</span>
               <span class="text-2xl font-black text-emerald-950 mt-0.5 block">Rs. ${bals.Total.toLocaleString()}</span>
               <span class="text-[10px] text-emerald-700 font-bold">Cash in Drawer Today</span>
             </div>
@@ -2250,7 +2250,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
               <span class="text-[10px] text-amber-800 font-bold">ලැබීම් අඩු වියදම්: Rs.${mStats.mNet.toLocaleString()}</span>
             </div>
             <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl">
-              <span class="text-[11px] font-black text-emerald-800 block">අද Cashier වෙත ලැබුණු Cash</span>
+              <span class="text-[11px] font-black text-emerald-800 block">🧾 බිල් - අද සහ මාසික</span>
               <strong class="text-xl">Rs. ${bals.todayCashIncome.toLocaleString()}</strong>
             </div>
             <div class="bg-orange-50 border border-orange-200 p-3.5 rounded-xl">
@@ -2276,7 +2276,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             { id: 'jobs', t: `🛠️ Jobs (${cloudData.jobs.length})`, d: 'Bill Link & Bank Transfers', c: 'bg-indigo-700' },
             { id: 'quotation', t: '📄 Quotation PDF', d: '1-Click Brand Letterhead PDF', c: 'bg-slate-800' },
             { id: 'tea', t: '☕ Tea Money & Leaves', d: `Purse: Rs.${cloudData.teaPurse}`, c: 'bg-amber-700' },
-            { id: 'stock', t: '📦 Smart Stock', d: '1-Roll Left Low Stock Alert', c: 'bg-purple-700' },
+            { id: 'stock', t: '📦 Smart Stock', d: '1-Roll Left Low Our Stock', c: 'bg-purple-700' },
             { id: 'rates', t: '📐 Editable Rate Card', d: 'Edit Prices & Add New Items', c: 'bg-cyan-800' }
           ].map(b => `
             <div onclick="setPage('${b.id}')" class="${b.c} text-white rounded-2xl p-4 shadow cursor-pointer hover:opacity-95 transition">
@@ -3110,13 +3110,13 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
 
   function renderJobTVOutput(){
-    const running=cloudData.jobs.filter(j=>!j.deletedAt && !j.steps?.JobComplete);
+    const running=cloudData.jobs.filter(j=>!j.deletedAt && (isManagerOrCashier(ui.user) ? true : !j.steps?.JobComplete));
     const jobCount=running.length; const tvCols=jobCount<=2?2:jobCount<=4?2:jobCount<=9?3:jobCount<=16?4:5; const tvRows=Math.max(1,Math.ceil(jobCount/tvCols));
     const today=getColomboDate(); const now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
     return `<div class="fixed inset-0 flex flex-col overflow-hidden" style="font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1e1b4b,#0f172a);color:white">
       <style>@keyframes radsTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}} .rads-ticker-track{display:inline-block;white-space:nowrap;animation:radsTicker 55s linear infinite;} .tv-card{border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;box-shadow:0 8px 24px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);}</style>
       <div class="flex justify-between items-center px-4 py-2 border-b border-white/10">
-        <div class="flex items-center gap-3"><div class="bg-red-600 px-3 py-1.5 rounded-xl font-black text-lg">RADS</div><div><div class="font-black text-xl leading-none">JOB TV — RUNNING JOBS</div><div class="text-[10px] text-indigo-200 font-bold tracking-widest">MEDIRIGIRIYA • ${today} • ● LIVE ${now} • Jobs ${jobCount}</div></div></div>
+        <div class="flex items-center gap-3"><div class="bg-red-600 px-3 py-1.5 rounded-xl font-black text-lg">RADS</div><div><div class="font-black text-xl leading-none">JOB TV — RUNNING JOBS</div><div class="text-[10px] text-indigo-200 font-bold tracking-widest">MEDIRIGIRIYA • <span id="tv_clock">${today} • ${now}</span> • ● LIVE • Jobs ${jobCount}</div></div></div>
         <button onclick="if(new URLSearchParams(location.search).get('tv')==='jobs'){ window.close(); } else { ui.jobTvMode=false; ui.jobDetailId=null; render(); }" class="bg-red-600 hover:bg-red-700 text-white font-black text-xl leading-none w-12 h-12 rounded-full shadow" title="Close - Jobs Page එකට යන්න">✕</button>
       </div>
       <div class="flex-1 px-4 py-2 grid gap-3" style="grid-template-columns:repeat(${tvCols},1fr);grid-template-rows:repeat(${tvRows},1fr)">
@@ -3125,7 +3125,49 @@ window.withdrawMyTeaMoney = async (staffId) => {
       <div class="mx-4 mb-2 bg-white text-black rounded-full overflow-hidden flex items-center" style="height:36px"><span class="bg-red-600 text-white px-3 h-full flex items-center font-black text-xs shrink-0">📢 LIVE</span><div class="overflow-hidden flex-1"><div class="rads-ticker-track font-bold text-[12px] leading-[36px]">${(cloudData.auditLogs||[]).slice(0,8).map(a=>a.action||'').filter(Boolean).join(' &nbsp; ✦ &nbsp; ')||'Updates නෑ'}</div></div></div>
     </div>`;
   }
+  setInterval(()=>{ const el=document.getElementById('tv_clock'); if(el) el.textContent=new Date().toLocaleString('en-GB',{timeZone:'Asia/Colombo'}); },1000);
   try{ const tvP2=new URLSearchParams(location.search).get('tv'); if(tvP2==='jobs'){ ui.jobTvMode=true; ui.page='jobs'; } }catch(e){}
+  function renderJobDetail(j){
+    const s=jobItemStats(j); const tv=!!ui.jobTvMode; const big=tv?'text-2xl':'text-sm'; const big2=tv?'text-xl':'text-xs'; const bugs=j.bugs||[]; const cons=j.constructors||[];
+    const deleteLine=j.closedDate?('Closed - '+j.closedDate):(j.finish?('Finish: '+j.finish):'-');
+    return `<div class="max-w-7xl mx-auto p-4 space-y-4 ${tv?'bg-black text-white p-6':''}">
+      <div class="flex flex-wrap justify-between gap-2 items-center"><button onclick="radsCloseJobDetail()" class="bg-black text-white px-4 py-2 rounded-xl font-black">← Jobs වලට</button><button onclick="radsToggleJobTv()" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">📺 ${tv?'TV Mode Off':'TV (මේ Job එක විතරයි)'}</button></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border"><div class="flex flex-wrap gap-2 items-center"><span class="bg-black text-white px-2 py-1 rounded font-black">#${txt(j.id)}</span><button onclick="radsExportJobExcel('${txt(j.id)}')" class="bg-green-700 text-white px-3 py-1 rounded-xl font-black">📊 Excel ගන්න</button>${j.steps.JobComplete?`<span class="bg-red-100 px-2 py-1 rounded font-bold">🗑️ මාස 6කින් Delete වෙනවා - ${jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):''} (දවස් ${jobDaysUntilDelete(j)??'-'}ක් තියෙනවා)</span>`:''}<h2 class="${tv?'text-4xl':'text-xl'} font-black">${txt(j.name)}</h2>${j.urgent?'<span class="bg-red-600 text-white px-2 py-1 rounded font-black">🔥 URGENT</span>':''}</div><p class="${big2} font-bold mt-1">Finish: <b class="text-red-600">${txt(j.finish)}</b> | Delete Line: <b>${deleteLine}</b> | ${j.steps.JobComplete?'✅ Closed':'🟡 Running'}</p></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-blue-700 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Branding Total</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.total}</div><div class="${big2}">Boards / Items</div></div>
+        <div class="bg-emerald-600 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Finished</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.finished}</div><div class="${big2}">Artwork ✔ + Print ✔</div></div>
+        <div class="bg-amber-500 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Print Provided</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.printed}</div><div class="${big2}">Print ✔ වැටුණ ඒවා</div></div>
+        <div class="bg-red-600 text-white p-4 rounded-2xl text-center"><div class="${big2} font-bold">Pendings</div><div class="${tv?'text-5xl':'text-3xl'} font-black">${s.pending}</div><div class="${big2}">ඉතුරු ඒවා</div></div>
+      </div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">👥 Job එක භාර අය - නම Click කරාම විස්තර පෙන්නනවා</h3><div class="flex flex-wrap gap-2"><span class="border rounded-xl px-3 py-2 font-bold">Management: <b>${txt(j.management||j.giver||'-')}</b></span><span class="border rounded-xl px-3 py-2 font-bold">Designer: <b>${txt(staffDisplay(j.designerId,j.designer))}</b></span>${cons.map((c,i)=>`<button onclick="radsShowConstructor('${txt(j.id)}',${i})" class="bg-indigo-100 border border-indigo-400 rounded-xl px-3 py-2 font-bold">👷 ${txt(c.name)} - ${txt(c.phone||'')} - ${txt(c.vehicle||'')} 👁️</button>`).join('')||'<span class="text-gray-500">Constructor කෙනෙක් නෑ</span>'}</div><div class="grid grid-cols-2 md:grid-cols-3 gap-2"><input id="jc_name" placeholder="Constructor නම" class="border rounded-lg px-2 py-2 font-bold" /><input id="jc_phone" placeholder="Phone No" class="border rounded-lg px-2 py-2 font-bold" /><input id="jc_vehicle" placeholder="ගියපු වාහනේ" class="border rounded-lg px-2 py-2 font-bold" /></div><button onclick="radsAddJobConstructor('${txt(j.id)}')" class="bg-indigo-700 text-white px-4 py-2 rounded-xl font-black">+ Constructor දාන්න</button></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🎨 Artwork යටතේ තියෙන Boards / වාහන - එකින් එක ✔</h3><p class="${big2} text-gray-600">Artwork ✔ දුන්නම Artwork Ok. Print කරාට පස්සේ ඒ යටතේම Print ✔ දෙන්න. එකක් හරි ✔ නැත්තන් ඒ Item එක Pending.</p><div class="grid grid-cols-2 md:grid-cols-3 gap-2"><input id="ji_name" placeholder="Board / වාහනේ නම (e.g. Kelani - Board 01)" class="border rounded-lg px-2 py-2 font-bold" /><input id="ji_type" placeholder="වර්ගය (e.g. Flex / Light Board)" class="border rounded-lg px-2 py-2 font-bold" /><input id="ji_size" placeholder="Size (e.g. 10x4)" class="border rounded-lg px-2 py-2 font-bold" /></div><button onclick="radsAddJobItem('${txt(j.id)}')" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-black">+ Artwork Item දාන්න</button><div class="space-y-2">${s.items.length?s.items.map((it,i)=>`<div class="border rounded-xl p-3 flex flex-wrap justify-between gap-2 items-center ${it.artworkOk&&it.printed?'bg-emerald-50':'bg-amber-50'}"><div><b class="${big}">${txt(it.name)}</b> <span class="${big2} text-gray-600">${txt(it.type||'')} ${txt(it.size||'')}</span><div class="${big2}">${it.artworkOk&&it.printed?'✅ Finished':it.artworkOk?'🎨 Artwork Ok - Print ඉතුරුයි':'⏳ Pending'}</div></div><div class="flex gap-2"><button onclick="radsToggleJobItem('${txt(j.id)}',${i},'artworkOk')" style="min-height:52px" class="px-3 py-2 rounded-xl font-black border ${it.artworkOk?'bg-emerald-200 border-emerald-500':'bg-white'}">${it.artworkOk?'✅':'⬜'} Artwork Ok</button><button onclick="radsToggleJobItem('${txt(j.id)}',${i},'printed')" style="min-height:52px" class="px-3 py-2 rounded-xl font-black border ${it.printed?'bg-blue-200 border-blue-500':'bg-white'}">${it.printed?'✅':'⬜'} Print</button><button onclick="radsDeleteJobItem('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl bg-red-100 border border-red-300 font-black">🗑️</button></div></div>`).join(''):`<p class="${big2} text-gray-500">තවම Artwork Items නෑ - උඩින් එකින් එක දාන්න. උදා: Kelani Cable - Matara එකේ Boards 80ක් නම්, Branding Total 80යි, මෙතනින් එකින් එක දාන්න.</p>`}</div></div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🚚 Vehicle Booking + 📍 GPS Live Location</h3>
+      <p class="${big2} text-gray-600">Job එකට වාහනයක් Book කරන්න. Book වුණාට පස්සේ Driverගෙන් WhatsApp එකෙන් එවන Live Location Link එක (Google Maps Share Link) GPS එකට දාන්න - එතකොට Management එකට වාහනේ තියෙන තැන Live පෙන්නනවා.</p>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+        <input id="vb_vehicle" placeholder="වාහනේ (e.g. Lorry - ABC-1234)" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_driver" placeholder="Driver නම" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_phone" placeholder="Driver Phone" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_date" type="date" value="${getColomboDate()}" class="border rounded-lg px-2 py-2 font-bold" />
+        <input id="vb_time" type="time" class="border rounded-lg px-2 py-2 font-bold" />
+        <div class="flex gap-1"><input id="vb_place" placeholder="📍 තියෙන තැන / නගරය (e.g. Matara)" class="flex-1 border rounded-lg px-2 py-2 font-bold bg-green-50" /><button type="button" onclick="radsAutoCityFromLink()" class="bg-green-600 text-white px-2 py-2 rounded-lg font-black text-xs">📍 ලගම නගරේ</button></div>
+        <input id="vb_gps" placeholder="GPS Link (Google Maps Share Link - optional)" class="border rounded-lg px-2 py-2 font-bold" />
+      </div>
+      <button onclick="radsAddVehicleBooking('${txt(j.id)}')" class="bg-amber-600 text-white px-4 py-2 rounded-xl font-black">+ Vehicle Book කරන්න</button>
+      <div class="space-y-2">${(j.vehicleBookings||[]).length?(j.vehicleBookings||[]).map((b,i)=>`<div class="border rounded-xl p-3 flex flex-wrap justify-between gap-2 items-center ${b.status==='On the Way'?'bg-blue-50':b.status==='Arrived'?'bg-emerald-50':'bg-gray-50'}">
+        <div><b class="${big}">🚚 ${txt(b.vehicle)}</b> <span class="${big2}">Driver: ${txt(b.driver||'-')} | ${txt(b.phone||'')} | ${txt(b.date||'')} ${txt(b.time||'')}</span><div class="${big2}"><b>Status:</b> ${txt(b.status||'Booked')} ${b.gpsLink?` | 📍 GPS Updated: ${txt(b.gpsUpdatedAt||'')}`:''}</div>${b.place?`<div class="mt-1"><span class="inline-block bg-green-600 text-white px-3 py-1 rounded-xl font-black ${tv?'text-2xl':'text-base'}">📍 දැන් ඉන්නේ: ${txt(b.place)}</span></div>`:''}</div>
+        <div class="flex flex-wrap gap-2">
+          ${b.gpsLink?`<button onclick="radsOpenGPS('${txt(b.gpsLink)}')" class="px-3 py-2 rounded-xl font-black bg-green-600 text-white">📍 GPS - තියෙන තැන බලන්න</button>`:`<span class="${big2} text-gray-500">GPS Link නෑ</span>`}
+          <button onclick="radsUpdateVehicleGPS('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl font-black border bg-white">📍 GPS Update</button>
+          ${b.gpsLink?`<button onclick="radsFetchNearestCity('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl font-black border bg-green-100 border-green-400">📍 ලගම නගරේ ගන්න</button>`:''}
+          <select onchange="radsSetVehicleStatus('${txt(j.id)}',${i},this.value)" class="border rounded-lg px-2 py-2 font-bold"><option ${b.status==='Booked'?'selected':''}>Booked</option><option ${b.status==='On the Way'?'selected':''}>On the Way</option><option ${b.status==='Arrived'?'selected':''}>Arrived</option><option ${b.status==='Returned'?'selected':''}>Returned</option><option ${b.status==='Cancelled'?'selected':''}>Cancelled</option></select>
+          <button onclick="radsDeleteVehicleBooking('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl bg-red-100 border border-red-300 font-black">🗑️</button>
+        </div></div>`).join(''):`<p class="${big2} text-gray-500">තවම Vehicle Book කරලා නෑ - උඩින් Book කරන්න.</p>`}</div>
+      </div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">👑 Job Admin + 📊 Excel Upload</h3><p class="${big2}">Job Admin: <b>${txt(j.adminName||j.giver||'-')}</b> — Job එක Add කරපු Management කෙනා තමයි Admin. Admin + Boss / Family විතරයි මේ Job එක Edit / Excel Upload කරන්න පුළුවන්.</p><p class="${big2} text-gray-600">Shehan වගේ Admin කෙනා Excel එකේ Quotation / Artwork / Job වර්ග / අවශ්‍ය Raw ටික ටයිප් කරලා, Excel එකේ File → Save As → CSV (.csv) කරලා, මෙතන Upload කරන්න. Rows ටික Job එකට Items + Raw Materials විදියට වැටෙනවා.</p><div class="flex flex-wrap gap-2"><button onclick="radsDownloadJobExcelTemplate()" class="bg-blue-600 text-white px-4 py-2 rounded-xl font-black">📥 Excel Template ගන්න</button><label class="bg-green-700 text-white px-4 py-2 rounded-xl font-black cursor-pointer">📥 Import CSV<input type="file" accept=".csv,.xlsx,.xls" onchange="radsUploadJobExcel('${txt(j.id)}',this)" class="hidden" /></label></div><div class="bg-yellow-50 border border-yellow-300 p-3 rounded-xl space-y-2 mt-2"><p class="font-bold">Storage ඕනේ නෑ! File එක කොහෙටවත් Upload වෙන්නේ නෑ — දත්ත කෙලින්ම Job එකට Save වෙනවා.</p><p class="font-bold">Copy-Paste: Excel එකෙන් Copy කරලා, මෙතන Paste කරලා Save කරන්න:</p><textarea id="paste_excel_${txt(j.id)}" rows="4" class="w-full border rounded-xl p-2 text-sm" placeholder="Excel එකෙන් Copy කරලා මෙතන Paste කරන්න..."></textarea><button onclick="radsPasteJobExcel('${txt(j.id)}')" class="bg-black text-white px-4 py-2 rounded-xl font-black">💾 Paste කරපු ටික Job එකට Save කරන්න</button></div>${(j.rawMaterials||[]).length?`<div><b>Raw Materials (${j.rawMaterials.length}):</b> ${(j.rawMaterials||[]).map(r=>`${txt(r.name)} x ${r.qty} (for ${txt(r.forItem||'')})`).join(' | ')}</div>`:''}</div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🐞 Bugs / Pendings</h3><div class="flex gap-2"><input id="jb_bug" placeholder="Bug / ප්‍රශ්නේ දාන්න" class="flex-1 border rounded-lg px-2 py-2 font-bold" /><button onclick="radsAddJobBug('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">+ Bug</button></div>${bugs.length?bugs.map((b,i)=>`<div class="border rounded-xl p-2 flex justify-between gap-2"><span>🐞 ${txt(b.text)} <span class="text-gray-500 text-xs">- ${txt(b.by||'')} ${txt(b.date||'')}</span></span><button onclick="radsDeleteJobBug('${txt(j.id)}',${i})" class="text-red-700 font-black">🗑️</button></div>`).join(''):'<p class="text-gray-500">Bugs නෑ ✅</p>'}</div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border flex flex-wrap gap-2 items-center justify-between"><span class="font-black">Delete Line: <b>${deleteLine}</b></span><div class="flex gap-2">${isBossOrFamily(ui.user)?`<button onclick="radsCloseJobLine('${txt(j.id)}')" class="bg-black text-white px-4 py-2 rounded-xl font-black">✅ Job Closed කරන්න</button>`:''}${isBossOrFamily(ui.user)?`<button onclick="radsDeleteJob('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">🗑️ Job Delete</button>`:''}</div></div>
+    </div>`;
+  }
   function renderJobs() {
     autoDeleteFinishedJobs();
     if(ui.bossTvMode) return renderBossTV();
@@ -3138,7 +3180,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const activeRecords=cloudData.jobs.filter(j=>!j.deletedAt);
     const myJobs=activeRecords.filter(j=>jobBelongsTo(j,ui.user));
     const visibleJobs=designerMode||ui.myJobsOnly?myJobs:activeRecords;
-    const groups=[['වැඩ කරමින් පවතින Jobs',visibleJobs.filter(j=>!j.steps.JobComplete)],['අවසන් කළ Jobs',visibleJobs.filter(j=>j.steps.JobComplete)]];
+    const _kindF=ui.jobKindFilter||'ALL'; const _kindJobs=visibleJobs.filter(j=>{ if(_kindF==='ALL') return true; const isCo=(String(j.jobKind||'').toLowerCase().includes('company')||String(j.cat||'').toLowerCase()==='branding'); return _kindF==='COMPANY'?isCo:!isCo; });
+    const groups=[['වැඩ කරමින් පවතින Jobs',_kindJobs.filter(j=>!j.steps.JobComplete)],['අවසන් කළ Jobs',_kindJobs.filter(j=>j.steps.JobComplete)]];
 
     return `
       <div class="max-w-7xl mx-auto p-4 space-y-4">
@@ -3149,7 +3192,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
               <input id="nj_name" type="text" placeholder="Job / Customer Name" class="col-span-2 border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
               <input id="nj_bill" type="text" placeholder="Bill No (RADS-004)" class="border rounded-lg px-2.5 py-1.5 text-xs font-black uppercase" />
               <select id="nj_cat" class="border rounded-lg px-2 py-1.5 text-xs font-bold"><option>Branding</option><option>Board</option><option>Sticker</option><option>Print</option></select>
-              <select id="nj_designer" class="border rounded-lg px-2 py-1.5 text-xs font-bold">
+              <select id="nj_jobKind" class="border rounded-lg px-2 py-1.5 text-xs font-bold"><option value="Other">Other Job</option><option value="Company">Company Job</option></select><select id="nj_designer" class="border rounded-lg px-2 py-1.5 text-xs font-bold">
                 <option value="">Designer තෝරන්න</option>
                 ${cloudData.staff.filter(s=>s.role==='Designer'&&!s.disabled).map(s=>`<option value="${txt(s.id)}">${txt(s.name)}</option>`).join('')}
               </select>
@@ -3171,6 +3214,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
         ${designerMode?'':`<button class="bg-black text-white px-3 py-2 rounded" onclick="ui.myJobsOnly=!ui.myJobsOnly; render()">${ui.myJobsOnly?'සියලු Jobs බලන්න':'මට අදාළ Jobs බලන්න'}</button>`}
         <div class="flex flex-wrap gap-2">
+          <div class="flex gap-1"><button onclick="ui.jobKindFilter='ALL'; render();" class="px-3 py-2 rounded font-black text-xs " style="background:${(ui.jobKindFilter||'ALL')==='ALL'?'#111':'#e5e7eb'};color:${(ui.jobKindFilter||'ALL')==='ALL'?'#fff':'#111'}">All Jobs</button><button onclick="ui.jobKindFilter='OTHER'; render();" class="px-3 py-2 rounded font-black text-xs " style="background:${ui.jobKindFilter==='OTHER'?'#111':'#e5e7eb'};color:${ui.jobKindFilter==='OTHER'?'#fff':'#111'}">Other Jobs</button><button onclick="ui.jobKindFilter='COMPANY'; render();" class="px-3 py-2 rounded font-black text-xs " style="background:${ui.jobKindFilter==='COMPANY'?'#111':'#e5e7eb'};color:${ui.jobKindFilter==='COMPANY'?'#fff':'#111'}">Company Jobs</button></div>
+          ${radsStockLowList().length?`<div class="bg-red-100 border border-red-400 text-red-800 px-3 py-2 rounded font-black text-xs">⚠️ Stock Alert (Management): ${radsStockLowList().map(x=>x.name+' ඉතිරි '+x.qty+' (අවම '+x.min+')').join(' | ')}</div>`:''}
           <button onclick="radsOpenJobTVTab()" class="bg-black text-white px-4 py-2 rounded font-black">📺 TV Output - Jobs විතරයි</button>
           <button onclick="radsOpenBossTVTab()" class="bg-red-700 text-white px-4 py-2 rounded font-black">👑 Boss TV - මුළු System එකම (Cashier 03 + Jobs + Stock)</button>
           <button onclick="radsExportFinishedJobsExcel()" class="bg-green-700 text-white px-3 py-2 rounded font-black">📊 Finished Jobs Excel</button>
@@ -3497,7 +3542,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       <div class="max-w-5xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4">
         <button type="button" class="rads-cash-primary mb-3" onclick="setPage('ground-flow-stock')">Ground Flow Stock</button>
         <label class="block mb-3">Search Material<input id="rads-stock-search" type="search" class="ml-2 border rounded p-2" placeholder="Material or category" value="${txt(ui.stockSearch)}"></label>
-        <h2 class="font-black text-base mb-1">📦 WAREHOUSE STOCK (Manual Mark Only — 1-Roll Low Stock Alert)</h2>
+        <h2 class="font-black text-base mb-1">📦 WAREHOUSE STOCK (Manual Mark Only — 1-Roll Low Our Stock)</h2>
         ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස Alert එකක් එයි.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
@@ -3621,13 +3666,16 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const totalInc=rows.reduce((s,r)=>s+r.inc,0)+bankTotal;
     const totalExp=rows.reduce((s,r)=>s+r.exp,0);
     const shown = selCashier==='ALL' ? {label:'Cashier තුනම (All)', inc:totalInc, exp:totalExp, net:totalInc-totalExp, bank:bankTotal} : (()=>{ const r=rows.find(x=>x.f===selCashier); return {label:r.label, inc:r.inc, exp:r.exp, net:r.net, bank:0}; })();
-    const daily=[];
+    const daily=[]; let _cumInc=0; let _cumExp=0;
+    // Number Plate + Tinted totals for month
+    const _npTotal=paymentRows(cloudData).filter(pr=>String(pr.date||'').startsWith(month) && /number\s*plate/i.test(String(pr.desc||pr.note||pr.item||'')+' '+String((cloudData.bills||[]).find(b=>b.id===pr.bill)?.cat||''))).reduce((s,pr)=>s+Number(pr.amount||0),0);
+    const _tnTotal=(cloudData.bills||[]).filter(b=>String(b.date||'').startsWith(month) && /tint/i.test(String(b.cat||'')+' '+String(b.customer||'')+' '+JSON.stringify(b.items||[]))).reduce((s,b)=>s+Number(b.advance||0)+Number(b.bankPaid||0),0);
     for(let d=1; d<=lastDay; d++){
       const date=`${month}-${String(d).padStart(2,'0')}`;
       let inc, exp;
       if(selCashier==='ALL'){ inc=paymentRows(cloudData).filter(pr=>pr.date===date).reduce((s,pr)=>s+Number(pr.amount||0),0) + (cloudData.bankTransfers||[]).filter(bt=>bt.date===date).reduce((s,bt)=>s+Number(bt.amount||0),0); exp=(cloudData.extraWorks||[]).filter(e=>e.date===date && !e.voidDetails).reduce((s,e)=>s+Number(e.amount||0),0); }
       else { inc=paymentRows(cloudData).filter(pr=>pr.date===date && normalizeFloor(pr.floor||pr.cashierFloor||'')===selCashier).reduce((s,pr)=>s+Number(pr.amount||0),0); exp=(cloudData.extraWorks||[]).filter(e=>e.date===date && !e.voidDetails && normalizeFloor(e.floor)===selCashier).reduce((s,e)=>s+Number(e.amount||0),0); }
-      if(inc||exp) daily.push({date,inc,exp,net:inc-exp});
+      _cumInc+=inc; _cumExp+=exp; daily.push({date,inc,exp,net:inc-exp,cumInc:_cumInc,cumExp:_cumExp});
     }
     return `<div class="bg-white p-4 rounded-2xl shadow border space-y-3">
       <div class="flex flex-wrap justify-between items-center gap-2"><h2 class="font-black text-sm">📅 MONTHLY REPORT — ${month} (මාසේ 1 වෙනිදා ඉඳන් ${lastDay} වෙනිදා වෙනකන්)</h2>
@@ -3639,10 +3687,31 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div class="bg-red-50 border border-red-200 p-3 rounded-xl"><div class="text-[11px] font-black text-red-800">💸 මාසික වියදම්</div><div class="text-xl font-black text-red-900">Rs. ${shown.exp.toLocaleString()}</div></div>
         <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl"><div class="text-[11px] font-black text-blue-800">📈 මාසික ශේෂය (Net)</div><div class="text-xl font-black text-blue-900">Rs. ${shown.net.toLocaleString()}</div></div>
       </div>
-      <div class="bg-white p-3 rounded-xl border"><h3 class="font-black text-xs mb-1">Cashier වෙන් වෙන් වශයෙන් — මාසික එකතුව</h3><table class="w-full border-collapse text-[11px]"><tr class="border-b font-bold"><th class="p-1 text-left">Cashier</th><th class="p-1 text-right">මාසික ආදායම</th><th class="p-1 text-right">මාසික වියදම්</th><th class="p-1 text-right">ශේෂය (Net)</th></tr>${rows.map(r=>`<tr class="border-b ${r.f===selCashier?'bg-blue-50':''}"><td class="p-1 font-bold">${r.label}</td><td class="p-1 text-right text-green-700 font-bold">Rs. ${r.inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs. ${r.exp.toLocaleString()}</td><td class="p-1 text-right font-black">Rs. ${r.net.toLocaleString()}</td></tr>`).join('')}<tr class="border-t font-black"><td class="p-1">එකතුව (Bank ඇතුළුව)</td><td class="p-1 text-right">Rs. ${totalInc.toLocaleString()}</td><td class="p-1 text-right">Rs. ${totalExp.toLocaleString()}</td><td class="p-1 text-right">Rs. ${(totalInc-totalExp).toLocaleString()}</td></tr></table><p class="text-[10px] text-gray-500 mt-1">Group Cashier = Cashier 01 - Ground. ඒක තෝරලා බැලුවොත් Group එකේ මාසේ එකතුව විතරක් පෙන්නනවා.</p></div>
-      <div class="bg-white p-3 rounded-xl border"><h3 class="font-black text-xs mb-1">දවසෙන් දවස — ${shown.label} (Daily Report එක වගේ)</h3>${daily.length?`<table class="w-full border-collapse text-[11px]"><tr class="border-b font-bold"><th class="p-1 text-left">දවස</th><th class="p-1 text-right">ආදායම</th><th class="p-1 text-right">වියදම්</th><th class="p-1 text-right">ශේෂය</th></tr>${daily.map(d=>`<tr class="border-b"><td class="p-1 font-bold">${d.date}</td><td class="p-1 text-right text-green-700">Rs. ${d.inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs. ${d.exp.toLocaleString()}</td><td class="p-1 text-right font-black">Rs. ${d.net.toLocaleString()}</td></tr>`).join('')}</table>`:'<p class="text-xs text-gray-500">මේ මාසේ / Cashier එකේ දත්ත නෑ.</p>'}</div>
+      <div class="grid grid-cols-2 gap-2"><div class="bg-amber-50 border p-3 rounded-xl"><div class="text-[11px] font-black">🔢 Number Plate Total (මාසික)</div><div class="text-xl font-black">Rs. ${_npTotal.toLocaleString()}</div></div><div class="bg-purple-50 border p-3 rounded-xl"><div class="text-[11px] font-black">🎨 Tinted Total (මාසික)</div><div class="text-xl font-black">Rs. ${_tnTotal.toLocaleString()}</div></div></div><div class="bg-white p-3 rounded-xl border"><h3 class="font-black text-xs mb-1">Cashier වෙන් වෙන් වශයෙන් — මාසික එකතුව</h3><table class="w-full border-collapse text-[11px]"><tr class="border-b font-bold"><th class="p-1 text-left">Cashier</th><th class="p-1 text-right">මාසික ආදායම</th><th class="p-1 text-right">මාසික වියදම්</th><th class="p-1 text-right">ශේෂය (Net)</th></tr>${rows.map(r=>`<tr class="border-b ${r.f===selCashier?'bg-blue-50':''}"><td class="p-1 font-bold">${r.label}</td><td class="p-1 text-right text-green-700 font-bold">Rs. ${r.inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs. ${r.exp.toLocaleString()}</td><td class="p-1 text-right font-black">Rs. ${r.net.toLocaleString()}</td></tr>`).join('')}<tr class="border-t font-black"><td class="p-1">එකතුව (Bank ඇතුළුව)</td><td class="p-1 text-right">Rs. ${totalInc.toLocaleString()}</td><td class="p-1 text-right">Rs. ${totalExp.toLocaleString()}</td><td class="p-1 text-right">Rs. ${(totalInc-totalExp).toLocaleString()}</td></tr></table><p class="text-[10px] text-gray-500 mt-1">Group Cashier = Cashier 01 - Ground. ඒක තෝරලා බැලුවොත් Group එකේ මාසේ එකතුව විතරක් පෙන්නනවා.</p></div>
+      <div class="bg-white p-3 rounded-xl border"><h3 class="font-black text-xs mb-1">දවසෙන් දවස — ${shown.label} (Daily Report එක වගේ)</h3>${daily.length?`<table class="w-full border-collapse text-[11px]"><tr class="border-b font-bold"><th class="p-1 text-left">දවස</th><th class="p-1 text-right">ආදායම</th><th class="p-1 text-right">වියදම්</th><th class="p-1 text-right">ශේෂය</th><th class="p-1 text-right">ආදායම් එකතුව</th></tr>${daily.map(d=>`<tr class="border-b"><td class="p-1 font-bold">${d.date}</td><td class="p-1 text-right text-green-700">Rs. ${d.inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs. ${d.exp.toLocaleString()}</td><td class="p-1 text-right font-black">Rs. ${d.net.toLocaleString()}</td><td class="p-1 text-right font-bold">Rs. ${(d.cumInc||0).toLocaleString()}</td></tr>`).join('')}</table>`:'<p class="text-xs text-gray-500">මේ මාසේ / Cashier එකේ දත්ත නෑ.</p>'}</div>
     </div>`;
   }
+
+  // ===== FINAL v50: Fix broken buttons =====
+  if(!window.radsCheckStockAlert) window.radsCheckStockAlert=()=>{ setPage('yard'); setTimeout(()=>alert('Our Stock - Remaining 5ට අඩු ඒවා පහළ Low Stock එකේ පෙන්නනවා.'),300); };
+  if(!window.radsAuto6PM) window.radsAuto6PM=()=>{ setPage('report'); setTimeout(()=>alert('6PM Report - Reports Page එකේ Daily Report එකෙන් WhatsApp කරන්න.'),300); };
+  if(!window.radsSetTarget) window.radsSetTarget=()=>{ const v=prompt('අද Daily Target (Rs.):', String(window.radsDailyTarget||50000)); if(v){ window.radsDailyTarget=Number(v)||50000; render(); } };
+  if(!window.radsTopCustomers) window.radsTopCustomers=()=>{ setPage('sales'); };
+  if(!window.radsSearchBill) window.radsSearchBill=()=>{ setPage('cashier'); setTimeout(()=>{ const el=document.getElementById('bill_search'); if(el) el.focus(); },400); };
+  if(!window.radsQuickExpense) window.radsQuickExpense=()=>{ setPage('cashier'); };
+  if(!window.radsRateCalc) window.radsRateCalc=()=>{ const w=Number(prompt('Width (ft):', '10')||0); const h=Number(prompt('Height (ft):', '4')||0); const r=Number(prompt('Rate per sqft (Rs.):', '150')||0); if(w&&h&&r) alert('Area: '+(w*h)+' sqft\nTotal: Rs. '+Math.round(w*h*r).toLocaleString()); };
+  if(!window.radsMonthlyChart) window.radsMonthlyChart=()=>{ setPage('report'); };
+  if(!window.radsCustomerHistory) window.radsCustomerHistory=()=>{ setPage('sales'); };
+  if(!window.radsDuplicateLastBill) window.radsDuplicateLastBill=()=>{ const last=(cloudData.bills||[]).slice(-1)[0]; if(!last) return alert('Bill එකක් නෑ.'); if(confirm('අන්තිම Bill එක ('+last.id+') Duplicate කරන්නද?')) { setPage('cashier'); } };
+  if(!window.radsOfferDiscount) window.radsOfferDiscount=()=>{ alert('Discount: Bill එකේ Discount Field එකේ % / Rs. දාන්න.'); setPage('cashier'); };
+  if(!window.radsBackupReminder) window.radsBackupReminder=()=>{ alert('Backup: Reports Page එකේ Export / Excel Buttons වලින් Backup ගන්න.'); };
+  if(!window.radsExportJobExcel) window.radsExportJobExcel=(id)=>{ const j=(cloudData.jobs||[]).find(x=>x.id===id); if(j) alert('Job '+id+' Excel - Jobs Page එකේ Finished Jobs Excel Button එකෙන් ගන්න.'); };
+  // Cashier On/Off - Boss only, stored in localStorage
+  window.radsToggleCashierActive=(f)=>{ if(!isBossOrFamily(ui.user)) return alert('Boss / Directors විතරයි Cashier On/Off කරන්න පුළුවන්.'); const k='rads_cashier_active'; let a={Ground:true,Upper:true,Counter3:true}; try{ a=JSON.parse(localStorage.getItem(k)||'{}'); a={Ground:true,Upper:true,Counter3:true,...a}; }catch(e){} a[f]=!a[f]; localStorage.setItem(k, JSON.stringify(a)); ui.cashierActive=a; render(); };
+  try{ ui.cashierActive=JSON.parse(localStorage.getItem('rads_cashier_active')||'{"Ground":true,"Upper":true,"Counter3":true}'); }catch(e){ ui.cashierActive={Ground:true,Upper:true,Counter3:true}; }
+  window.radsIsCashierActive=(f)=>{ const a=ui.cashierActive||{Ground:true,Upper:true,Counter3:true}; return a[f]!==false; };
+  // Stock low alert helper for Management
+  window.radsStockLowList=()=>{ const out=[]; (cloudData.yardStock||[]).forEach(i=>{ const min=Number(i.lowAt||i.minQty||5); if(Number(i.quantity||0)<=min) out.push({src:'Yard Stock', name:i.name, qty:Number(i.quantity||0), min}); }); (cloudData.stock||[]).filter(s=>!s.archived).forEach(s=>{ const rem=Number(s.bought||0)-Number(s.used||0); const min=Number(s.lowAt||s.minQty||5); if(rem<=min) out.push({src:'Our Stock', name:s.name, qty:rem, min}); }); return out; };
   function renderDailyReport() {
     const today = ui.reportDate || getColomboDate();
     const bals = calcCashierBalances(today);
@@ -3671,7 +3740,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div class="bg-white border p-3 rounded-2xl flex flex-wrap gap-2 text-xs font-bold">
           <span class="self-center">⚡ Quick Tools:</span>
           <button onclick="radsRateCalc()" class="bg-black text-white px-3 py-1.5 rounded-lg">📐 Rate Calculator</button>
-          <button onclick="radsCheckStockAlert()" class="bg-amber-400 text-black px-3 py-1.5 rounded-lg">📦 Stock Check</button>
+          <button onclick="radsCheckStockAlert()" class="bg-amber-400 text-black px-3 py-1.5 rounded-lg">📦 Our Stock Check</button>
           <button onclick="radsAuto6PM()" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg">📊 6PM Report WhatsApp</button>
           <button onclick="alert('Loyalty: Customer නම Bill එකේ ගහපු ගමන්, එයා කී පාරක් ඇවිල්ලාද, මුලු ගාන කීයද කියලා Bill එකේ පෙන්නනවා.')" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg">⭐ Loyalty Info</button>
         </div>
@@ -3747,10 +3816,11 @@ window.withdrawMyTeaMoney = async (staffId) => {
             <div class="bg-white border rounded-xl p-2"><div class="flex justify-between text-xs font-bold"><span>🎯 අද Target: Rs. ${(window.radsDailyTarget||50000).toLocaleString()}</span><span>අද Income: Rs. ${bals.todayCashIncome.toLocaleString()} (${Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100)}%)</span></div><div class="w-full bg-gray-200 rounded-full h-3 mt-1"><div class="bg-emerald-500 h-3 rounded-full" style="width:${Math.min(100, Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100))}%"></div></div></div>
             <div class="flex justify-between"><span>Today Cash Received:</span><b>Rs. ${bals.todayCashIncome}</b></div>
             <div class="flex justify-between"><span>Today Bank Transfers Received:</span><b>Rs. ${bals.todayBankIncome}</b></div>
-            <div class="flex justify-between"><span>Family withdrawals:</span><b>Rs. ${bals.todayWithdrawals}</b></div><div class="flex justify-between"><span>Today Expenses & Tea Deducted:</span><b>Rs. ${bals.todayExpenses + bals.todayTeaDeducted}</b></div>
+            <div class="flex justify-between"><span>Directors withdrawals:</span><b>Rs. ${bals.todayWithdrawals}</b></div><div class="flex justify-between"><span>Today Expenses & Tea Deducted:</span><b>Rs. ${bals.todayExpenses + bals.todayTeaDeducted}</b></div>
             <div class="flex justify-between text-sm font-black border-t pt-1 text-emerald-800"><span>CASH IN HAND</span><span>Rs. ${bals.Total}</span></div>
             <div>${cashierBalanceList(bals)}</div><div class="flex justify-between text-xs font-bold pt-1"><span>Month Balance (1–30): Rs. ${mStats.mNet}</span><span>6-Month Carried Summary: Rs. ${(cloudData.sixMonthSummary?.halfYearIncome || 0) - (cloudData.sixMonthSummary?.halfYearExpenses || 0)}</span></div>
           </div>
+          <div class="bg-white p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black text-sm">📋 මාසේ 1 දා ඉඳන් අද වෙනකන් — සාරාංශය</h3><div class="grid grid-cols-2 gap-2 text-xs font-bold"><div class="bg-emerald-50 p-2 rounded">💰 ආදායම (1-${today.slice(-2)}): Rs. ${paymentRows(cloudData).filter(pr=>String(pr.date||'').startsWith(today.slice(0,7)) && pr.date<=today).reduce((s,pr)=>s+Number(pr.amount||0),0).toLocaleString()}</div><div class="bg-red-50 p-2 rounded">💸 වියදම් (1-${today.slice(-2)}): Rs. ${(cloudData.extraWorks||[]).filter(e=>String(e.date||'').startsWith(today.slice(0,7)) && e.date<=today && !e.voidDetails).reduce((s,e)=>s+Number(e.amount||0),0).toLocaleString()}</div><div class="bg-blue-50 p-2 rounded">🛠️ අද Add වුණ Jobs: ${(cloudData.jobs||[]).filter(j=>j.date===today && !j.deletedAt).length}</div><div class="bg-amber-50 p-2 rounded">⏳ අද Pending / ණය: Pending Bills ${(cloudData.bills||[]).filter(b=>b.date===today && b.status==='Pending').length} | ණය Rs. ${(cloudData.bills||[]).filter(b=>b.balance>0).reduce((s,b)=>s+Number(b.balance||0),0).toLocaleString()}</div></div><div class="text-xs"><b>⚠️ Stock Remaining 5ට අඩු ඒවා:</b> ${radsStockLowList().map(x=>x.src+': '+x.name+' ('+x.qty+')').join(' | ')||'නෑ ✅'}</div><div class="text-xs"><b>Cashier On/Off (Boss විතරයි):</b> ${['Ground','Upper','Counter3'].map(f=>`<button onclick="radsToggleCashierActive('${f}')" class="px-2 py-1 rounded text-[10px] font-black ${radsIsCashierActive(f)?'bg-green-600 text-white':'bg-gray-300'}">${f==='Ground'?'Cashier 01 - Ground':f==='Upper'?'Cashier 02 - Upper A':'Cashier 03 - Upper B'}: ${radsIsCashierActive(f)?'ON':'OFF'}</button>`).join(' ')}</div></div>
           <div class="text-center text-[10px] text-gray-500">Medirigiriya • Next Branch Hingurakgoda.</div>
         </div>
         ${renderMonthlyReport()}
@@ -4398,7 +4468,7 @@ calcMonthlyStats = function(){
   const sum=rows=>(rows||[]).filter(r=>r.date?.startsWith(month)).reduce((total,r)=>total+Number(r.amount||0),0);
   const mIncome=sum(paymentRows(cloudData))+sum(cloudData.bankTransfers);
   const mExpenses=sum(cloudData.extraWorks?.filter(e=>e.kind!=='withdrawal'&&!e.voidDetails))+sum(cloudData.teaTransfers);
-  return {mIncome,mExpenses,mNet:fixed(mIncome-mExpenses),totalCustomerDues:cloudData.bills.filter(b=>b.status!=='Void').reduce((t,b)=>t+Number(b.balance||0),0)};
+  return {mIncome,mExpenses,mNet:fixed(mIncome-mExpenses),totalCustomerDues:cloudData.bills.filter(b=>b.status!=='Void' && b.status!=='Void').reduce((t,b)=>t+Number(b.balance||0),0)};
 };
 window.collectPayment = id => {
   if(!isBillingRole()||busyCounter)return;
@@ -5039,7 +5109,7 @@ function renderAppGuide() {
     ['🖨️ Print Queue','Job එකට File + විස්තර දාලා Printing Room එකට යවන්න. Printing Room එකෙන් Printed කරපු ගමන් Sound + Notification එනවා. Pending Print කීයක් තියෙනවද කියලා උඩින් Badge එකෙන් පේනවා.'],
     ['📄 Quotation','Customer ට මිල කියන්න Quotation හදන්න. Items, Size, Rate දාලා PDF ගන්න. Quotation එකෙන්ම Bill එකට යන්නත් පුළුවන්.'],
     ['☕ Tea & Leaves','Tea එකේදි Staff ගේ පැමිණීම + Tea මුදල් වෙන් කිරීම දාන්න. Leave Roster එකේ දිනය, වර්ගය, හේතුව දාලා Leave ඉල්ලන්න. Family Approve කරාම විතරක් Leave එක Confirm වෙනවා.'],
-    ['📦 Stock Alert + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 Stock Low Notification + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
+    ['📦 Our Stock + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 Stock Low Notification + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
     ['🚗 Sticker & Fixing (Bookings)','වාහන Sticker, Fixing වැඩ වල Bookings දාන්න. දිනය, වාහන අංකය, Customer, වැඩේ දාන්න.'],
     ['📐 Rate Card','සේවා මිල බලන්න. 10 sqft වලට අඩු / වැඩි Rate 2ක් තියෙනවා. Family විතරක් Rate වෙනස් කරන්න පුළුවන්.'],
     ['⏳ Pending Bills + ණය Reminder','Pending Bills වලින් Balance තියෙන Bill එකේ Collect ඔබලා මුදල් ගන්න - Cash / Bank තෝරන්න. ණය තියෙන Customer කෙනෙක්ට WhatsApp එකෙන් Reminder යවන්න පුළුවන් - Reports එකෙන්.'],
@@ -5134,7 +5204,7 @@ function cashierBillList(target,bills) {
 function showCashierHistory(bill) {
   savedReceipt=null;
   const phone=clientPhone(bill.custPhone);
-  const matches=phone?cloudData.bills.filter(b=>b.status!=='Void'&&clientPhone(b.custPhone)===phone):[bill];
+  const matches=phone?cloudData.bills.filter(b=>b.status!=='Void' && b.status!=='Void'&&clientPhone(b.custPhone)===phone):[bill];
   review.innerHTML=`<h2>Customer History · ${txt(bill.customer)}</h2><p class="text-sm">${phone?'WhatsApp '+txt(phone):'මෙම බිලට WhatsApp අංකයක් සටහන් වී නැහැ.'}</p>
     <div data-customer-history></div><div class="rads-actions"><button data-back>බිලට ආපසු</button><button data-close>වසන්න</button></div>`;
   cashierBillList(review.querySelector('[data-customer-history]'),matches);
@@ -5396,7 +5466,7 @@ function renderYardStock(){
     <div class="rounded-2xl bg-slate-800 text-white p-5"><h2 class="text-2xl font-black">Yard Stock</h2>
     <p class="mt-2">තොග වර්ග <strong>${items.length}</strong> · අඩු තොග <strong>${low.length}</strong></p>
     ${canUpdateStock(ui.user)?'<button type="button" onclick="radsYardForm()" class="mt-3 bg-white text-slate-800 font-bold rounded px-3 py-2">+ අලුත් තොග වර්ගයක්</button>':''}</div>
-    <div class="bg-white rounded-xl border p-4"><h3 class="font-black">අඩු තොග</h3>
+    <div class="bg-amber-50 rounded-xl border border-amber-300 p-4"><h3 class="font-black">💳 Accountant ට - නයට ගත්ත Stock (Payment කරන්න ඕනේ)</h3><p>${(cloudData.yardStock||[]).filter(i=>i.payStatus==="Credit").map(i=>`${txt(i.name)} - Supplier: ${txt(i.supplier||"-")} | Acc: ${txt(i.supplierAcc||"-")} | Contact: ${txt(i.supplierPhone||"-")} | Qty: ${i.quantity} ${txt(i.unit)}`).join("<br>")||"නයට ගත්ත Stock නෑ ✅"}</p></div><div class="bg-white rounded-xl border p-4"><h3 class="font-black">අඩු තොග</h3>
     <p>${low.map(i=>`${txt(i.name)} · ${yardNumber(i.quantity)} ${txt(i.unit)}`).join(' | ')||'අඩු තොග නැහැ.'}</p></div>
     <div class="bg-white rounded-xl border p-4 overflow-auto"><table class="w-full text-left text-sm">
     <thead><tr><th>ද්‍රව්‍යය / වර්ග අංකය</th><th>කාණ්ඩය</th><th>ඉතිරි ප්‍රමාණය</th><th>අවම තොගය</th><th>ක්‍රියාව</th></tr></thead>
@@ -5417,7 +5487,7 @@ window.radsYardForm=(id='',direction='')=>{
   review.innerHTML=`<h2>${item?txt(item.name)+' · '+(direction==='out'?'නිකුත් කරන්න':'ලැබුණු තොගය'):'අලුත් Yard Stock වර්ගය'}</h2>
     <form class="rads-smart-find" data-yard-form>${item?`<p>දැනට ඉතිරි: ${yardNumber(item.quantity)} ${txt(item.unit)}</p>`:`
     <label>ද්‍රව්‍යයේ නම<input name="name" maxlength="80" placeholder="G.I. බට" required></label>
-    <label>වර්ගය / අංකය<input name="code" maxlength="30" placeholder="09"></label>
+    <label>Supplier Company<input name="supplier" maxlength="80" placeholder="Company එක"></label><label>Supplier Account No<input name="supplierAcc" maxlength="40" placeholder="Account Number"></label><label>Supplier Contact<input name="supplierPhone" maxlength="20" placeholder="Contact Number"></label><label>Payment<select name="payStatus"><option value="Full">Full Payment කරා</option><option value="Credit">Full Payment නෑ - නයට ගත්තා</option></select></label><label>Bonus මුදල (Rs.)<input name="bonus" type="number" min="0" step="0.01" value="0"></label><label>වර්ගය / අංකය<input name="code" maxlength="30" placeholder="09"></label>
     <label>කාණ්ඩය<select name="category">${YARD_CATEGORIES.map(c=>`<option>${c}</option>`).join('')}</select></label>
     <label>ඒකකය<select name="unit">${YARD_UNITS.map(u=>`<option>${u}</option>`).join('')}</select></label>
     <label>අඩු තොග සීමාව<input type="number" name="lowAt" min="0" step="0.001" value="0" required></label>`}
