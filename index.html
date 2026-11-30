@@ -1355,7 +1355,7 @@
         state.jobs.unshift({
           id:nextId(state.jobs,'',4),name,billNo,cat,urgent,date:todayISO(),finish:finish||todayISO(),
           creatorId:creator.id,giver:creator.name,creatorSection:creator.sector||creator.role,
-          designerId,designer:designer.name,constructor:constructorName||'-',management:mgmt||'',brandingTotal:brandingTotal,
+          designerId,designer:designer.name,constructor:constructorName||'-',management:mgmt||'',adminId:creator.id,adminName:creator.name,brandingTotal:brandingTotal,
           constructors:constructorName?[{name:constructorName,phone:consPhone,vehicle:consVehicle}]:[],
           items:[],bugs:[],closedDate:'',amount:linked?.total||0,bankPaid:0,
           steps:{Mashimant:true,Quotation:true,JobStart:true,DesignerSelect:true,ArtworkOk:false,Print:false,Constructor:false,WorkStart:false,JobComplete:false,Invoice:!!linked,Payment:linked?.status==='FULL PAID'}
@@ -2963,6 +2963,115 @@ window.withdrawMyTeaMoney = async (staffId) => {
     </div>`;
   }
 
+
+  // ===== V41 Boss TV Full System + Job Admin + Excel Upload =====
+  function isJobAdmin(j, user){ if(!j||!user) return false; return isBossOrFamily(user) || String(j.adminId||'')===String(user.id) || String(j.creatorId||'')===String(user.id); }
+  window.radsOpenBossTVTab = ()=>{ window.open(location.origin + location.pathname + '?tv=boss', '_blank'); };
+  try{ const tvP=new URLSearchParams(location.search).get('tv'); if(tvP==='boss'){ ui.bossTvMode=true; ui.page='jobs'; } }catch(e){}
+  function renderBossTV(){
+    const bals=calcCashierBalances(); const mStats=calcMonthlyStats(); const today=getColomboDate();
+    const now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
+    const running=cloudData.jobs.filter(j=>!j.deletedAt && !j.steps?.JobComplete);
+    const jobCount=running.length; const cols=jobCount<=2?2:jobCount<=4?2:jobCount<=9?3:jobCount<=16?4:5; const rows=Math.max(1,Math.ceil(jobCount/cols));
+    const c03=bals.byFloor ? (bals.byFloor['03']||bals.byFloor['Cashier 03']||null) : null;
+    const c03Bal = c03!=null ? c03 : (bals.cashier03 ?? bals['Cashier 03'] ?? 0);
+    const yardItems=cloudData.yardStock||[];
+    const mainStock=(cloudData.stock||[]).filter(s=>!s.archived);
+    return `<div class="fixed inset-0 flex flex-col overflow-hidden" style="font-family:Arial,sans-serif;background:linear-gradient(135deg,#0f172a,#1e1b4b,#0f172a);color:white">
+      <style>@keyframes radsTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}} .rads-ticker-track{display:inline-block;white-space:nowrap;animation:radsTicker 55s linear infinite;} .tv-card{border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;box-shadow:0 8px 24px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);}</style>
+      <div class="flex justify-between items-center px-4 py-2 border-b border-white/10">
+        <div class="flex items-center gap-3"><div class="bg-red-600 px-3 py-1.5 rounded-xl font-black text-lg">RADS</div><div><div class="font-black text-xl leading-none">BOSS TV — FULL SYSTEM</div><div class="text-[10px] text-indigo-200 font-bold tracking-widest">MEDIRIGIRIYA • ${today} • ● LIVE ${now}</div></div></div>
+        <div class="flex items-center gap-2">
+          <span class="bg-yellow-400 text-black px-4 py-2 rounded-2xl font-black text-base shadow">💰 Cashier 03 Balance: Rs. ${Number(c03Bal||0).toLocaleString()}</span>
+          <span class="bg-white/10 px-3 py-1.5 rounded-full font-black text-sm">Total Cash: Rs. ${Number(bals.Total||0).toLocaleString()}</span>
+          <span class="bg-cyan-500 px-3 py-1.5 rounded-full font-black text-sm">Bank Today: Rs. ${Number(bals.todayBankIncome||0).toLocaleString()}</span>
+          <span class="bg-white/10 px-3 py-1.5 rounded-full font-black text-sm">Month Net: Rs. ${Number(mStats.mNet||0).toLocaleString()}</span>
+          <button onclick="if(new URLSearchParams(location.search).get('tv')==='boss'){ window.close(); } else { ui.bossTvMode=false; render(); }" class="bg-white text-black px-3 py-1.5 rounded-full font-black text-xs">✕ Exit</button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 px-4 py-1.5 text-xs font-bold"><span class="bg-emerald-500 px-2 py-1 rounded-full">🛠️ Jobs ${running.length}</span><span class="bg-amber-400 text-black px-2 py-1 rounded-full">🔥 Urgent ${running.filter(j=>j.urgent).length}</span><span class="bg-red-500 px-2 py-1 rounded-full">⏳ Pending ${running.reduce((s,j)=>s+jobItemStats(j).pending,0)}</span><span class="text-white/60">Boss TV = මුළු System එකම එක Screen එකේ — Cashier 03 + Jobs + Stock දෙකම</span></div>
+      <div class="flex-1 px-4 pb-2 grid gap-2.5" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">
+        ${running.map(j=>{ const s=jobItemStats(j); const cons=(j.constructors||[]).map(c=>c.name).join(' + ')||j.constructor||'-'; const locs=[...(new Set((j.vehicleBookings||[]).map(b=>b.place).filter(Boolean)))].join(', ')||'—'; const vehs=(j.vehicleBookings||[]).map(b=>b.vehicle).join(', ')||'—'; const pct=s.total?Math.round(s.finished/s.total*100):0; const bg=j.urgent?'linear-gradient(135deg,#7f1d1d,#ef4444)':s.pending===0?'linear-gradient(135deg,#064e3b,#10b981)':'linear-gradient(135deg,#1e293b,#334155)'; return `<div class="tv-card" style="background:${bg}"><div class="flex justify-between"><span class="font-black truncate">${txt(j.name)}</span><span class="text-[10px] font-black bg-black/30 px-2 py-0.5 rounded-full">#${txt(j.id)}</span></div><div class="text-[11px]">Progress ${pct}% — ${s.finished}/${s.total} Finished | Print ${s.printed} | Pending ${s.pending}</div><div class="h-1.5 bg-black/30 rounded-full overflow-hidden"><div class="h-full bg-white" style="width:${pct}%"></div></div><div class="text-[11px] truncate">👷 ${txt(cons)} | 📍 ${txt(locs)} | 🚚 ${txt(vehs)}</div><div class="text-[11px]">Deadline: <b>${txt(j.finish||'-')}</b> | Admin: <b>${txt(j.adminName||j.giver||'-')}</b></div></div>`; }).join('') || '<div class="col-span-full text-center font-black">Running Jobs නෑ ✅</div>'}
+      </div>
+      <div class="mx-4 mb-1 bg-white/10 border border-white/20 rounded-full overflow-hidden flex items-center" style="height:32px"><span class="bg-blue-600 px-3 h-full flex items-center font-black text-xs shrink-0">🏭 YARD STOCK</span><div class="overflow-hidden flex-1"><div class="font-bold text-[12px] leading-[32px] px-2">${yardItems.length?yardItems.map(i=>`${Number(i.quantity||0)<=Number(i.lowAt||0)?'⚠️ ':''}${txt(i.name)}${i.code?' · '+txt(i.code):''} : ${Number(i.quantity||0)} ${txt(i.unit||'')}`).join(' &nbsp; ✦ &nbsp; '):'Yard Stock නෑ'}</div></div></div>
+      <div class="mx-4 mb-1 bg-white/10 border border-white/20 rounded-full overflow-hidden flex items-center" style="height:32px"><span class="bg-emerald-600 px-3 h-full flex items-center font-black text-xs shrink-0">📦 MAIN STOCK</span><div class="overflow-hidden flex-1"><div class="font-bold text-[12px] leading-[32px] px-2">${mainStock.length?mainStock.map(s=>`${(Number(s.bought||0)-Number(s.used||0))<=1?'⚠️ ':''}${txt(s.name)} : ${Number(s.bought||0)-Number(s.used||0)} ${txt(s.unit||'')}`).join(' &nbsp; ✦ &nbsp; '):'Main Stock නෑ'}</div></div></div>
+      <div class="mx-4 mb-2 bg-white text-black rounded-full overflow-hidden flex items-center" style="height:36px"><span class="bg-red-600 text-white px-3 h-full flex items-center font-black text-xs shrink-0">📢 LIVE</span><div class="overflow-hidden flex-1"><div class="rads-ticker-track font-bold text-[12px] leading-[36px]">${(cloudData.auditLogs||[]).slice(0,8).map(a=>a.action||'').filter(Boolean).join(' &nbsp; ✦ &nbsp; ')||'Updates නෑ'}</div></div></div>
+    </div>`;
+  }
+  // --- Excel (CSV) Upload for Job ---
+  window.radsDownloadJobExcelTemplate = ()=>{
+    const rows=[['Item Name','Type','Size','Raw Material','Raw Qty','Note'],['Kelani - Board 01','Flex','10x4','Flex Roll',2,'Artwork Ok'],['Kelani - Board 02','Light Board','8x4','Light Board Sheet',1,'']];
+    downloadExcelCSV('RADS-Job-Upload-Template.csv', rows);
+  };
+  function parseCSVText(text){
+    const rows=[]; let cur=[''], inQ=false, field='';
+    // Simple robust CSV parser (handles quotes, commas, newlines)
+    let row=[]; let i=0;
+    while(i<text.length){ const ch=text[i]; if(inQ){ if(ch==='"'){ if(text[i+1]==='"'){ field+='"'; i+=2; continue; } else { inQ=false; i++; continue; } } else { field+=ch; i++; continue; } } else { if(ch==='"' && field===''){ inQ=true; i++; continue; } if(ch===','){ row.push(field); field=''; i++; continue; } if(ch==='\n'){ row.push(field); rows.push(row); row=[]; field=''; i++; continue; } if(ch==='\r'){ i++; continue; } field+=ch; i++; } }
+    if(field!==''||row.length) { row.push(field); rows.push(row); }
+    return rows.filter(r=>r.some(c=>String(c).trim()!==''));
+  }
+  // --- V42 FIX: Excel Upload saves WITHOUT Storage ---
+  let _sheetJSLoading=null;
+  function loadSheetJS(){ if(window.XLSX) return Promise.resolve(); if(_sheetJSLoading) return _sheetJSLoading; _sheetJSLoading=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js'; s.onload=()=>res(); s.onerror=()=>rej(new Error('SheetJS load fail')); document.head.appendChild(s); setTimeout(()=>{ if(!window.XLSX) rej(new Error('SheetJS timeout')); },8000); }); return _sheetJSLoading; }
+  function jobExcelRowsToItems(rows){
+    if(!rows || rows.length<2) return {items:[],raws:[],err:'Rows na'};
+    const header=rows[0].map(h=>String(h??'').toLowerCase().trim());
+    const idxName=header.findIndex(h=>h.includes('item')||h.includes('board')||h.includes('name'));
+    const idxType=header.findIndex(h=>h.includes('type'));
+    const idxSize=header.findIndex(h=>h.includes('size'));
+    const idxRaw=header.findIndex(h=>h.includes('raw'));
+    const idxQty=header.findIndex(h=>h.includes('qty')||h.includes('quantity'));
+    if(idxName<0) return {items:[],raws:[],err:'Header eke Item Name Column eka hoyaganna bari una. Template eke vidiyatama danna.'};
+    const items=[]; const raws=[];
+    rows.slice(1).forEach(r=>{
+      const name=String(r[idxName]??'').trim(); if(!name) return;
+      if(name.toLowerCase().includes('item name')) return;
+      items.push({name, type:idxType>=0?String(r[idxType]??'').trim():'', size:idxSize>=0?String(r[idxSize]??'').trim():'', artworkOk:false, printed:false, fromExcel:true});
+      const raw=idxRaw>=0?String(r[idxRaw]??'').trim():''; if(raw) raws.push({name:raw, qty:Number(idxQty>=0?r[idxQty]:0)||0, forItem:name});
+    });
+    return {items,raws,err:''};
+  }
+  async function saveJobExcelRows(id, rows, srcName){
+    const {items,raws,err}=jobExcelRowsToItems(rows);
+    if(err) return alert(err);
+    if(!items.length) return alert('Add karanna Item ekak hamu une na. Header eka Template eke vidiyatamada kiyala balanna.');
+    if(!confirm(srcName+' eken Items '+items.length+'k + Raw Materials '+raws.length+'k Job ekata Add karannada?\n\nStorage ekata File ekak yanne na - datta kelinma Job ekata Save wenawa.')) return;
+    try{
+      await commitUpdate('Job Excel uploaded',(state,person)=>{ const j=state.jobs.find(x=>x.id===id); if(!j) throw Error('Job eka hamu une na.'); if(!Array.isArray(j.items)) j.items=[]; j.items.push(...items); if(!Array.isArray(j.rawMaterials)) j.rawMaterials=[]; j.rawMaterials.push(...raws); jobSyncStepsFromItems(j); });
+      alert('SAVE UNA! Items '+items.length+'k + Raw '+raws.length+'k Job ekata wetuna.\nJob Detail eke pahala balanna - Items tika pennanawa.');
+      try{ render(); }catch(e){}
+    }catch(e){ alert('SAVE UNE NA: '+(e.message||e)+'\n\nInternet thiyenawada, Firestore Rules allow read/write if true da kiyala balanna.'); }
+  }
+  window.radsUploadJobExcel = async (id, input)=>{
+    const file=input.files?.[0]; if(!file) return; input.value='';
+    const name=file.name||'';
+    try{
+      if(/\.xlsx$/i.test(name) || /\.xls$/i.test(name)){
+        try{ await loadSheetJS(); }catch(e){ return alert('Excel (.xlsx) kiyawanna Internet one (SheetJS). Internet nathnam Excel eke File -> Save As -> CSV karala Upload karanna, nathnam pahala Copy-Paste vidiya pawichchi karanna.'); }
+        const buf=await file.arrayBuffer(); const wb=XLSX.read(buf,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+        if(!rows.length) return alert('Excel Sheet eke Data na.');
+        await saveJobExcelRows(id, rows, name); return;
+      }
+      if(/\.csv$/i.test(name)){
+        const text=await file.text(); const rows=parseCSVText(text);
+        await saveJobExcelRows(id, rows, name); return;
+      }
+      alert('Excel (.xlsx) hri CSV (.csv) File ekak danna. .xlsx eka kelinma puluwan - Storage one na.');
+    }catch(e){ alert('Excel kiyawanna bari una: '+(e.message||e)); }
+  };
+  window.radsPasteJobExcel = async (id)=>{
+    const ta=document.getElementById('paste_excel_'+id); if(!ta) return;
+    const txt=(ta.value||'').trim(); if(!txt) return alert('Excel eken Copy karala methana Paste karanna.');
+    const rows=txt.split(/\r?\n/).map(line=>line.split('\t').map(c=>c.trim()));
+    const looksCSV = rows[0] && rows[0].length===1 && rows[0][0].includes(',');
+    const finalRows = looksCSV ? rows.map(r=>r[0].split(',').map(c=>c.trim())) : rows;
+    await saveJobExcelRows(id, finalRows, 'Copy-Paste');
+    ta.value='';
+  };
+
+
+
   function renderJobTVOutput(){
     const running=cloudData.jobs.filter(j=>!j.deletedAt && !j.steps?.JobComplete); const jobCount=running.length; const tvCols=jobCount<=2?2:jobCount<=4?2:jobCount<=9?3:jobCount<=16?4:5; const tvRows=Math.max(1,Math.ceil(jobCount/tvCols));
     const now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Colombo'});
@@ -3053,6 +3162,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           <button onclick="radsDeleteVehicleBooking('${txt(j.id)}',${i})" class="px-3 py-2 rounded-xl bg-red-100 border border-red-300 font-black">🗑️</button>
         </div></div>`).join(''):`<p class="${big2} text-gray-500">තවම Vehicle Book කරලා නෑ - උඩින් Book කරන්න.</p>`}</div>
       </div>
+      <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">👑 Job Admin + 📥 Import CSV</h3><p class="${big2}">Job Admin: <b>${txt(j.adminName||j.giver||'-')}</b> — Job එක Add කරපු Management කෙනා තමයි Admin. Admin + Boss / Family විතරයි මේ Job එක Edit / Excel Upload කරන්න පුළුවන්.</p><p class="${big2} text-gray-600">Shehan වගේ Admin කෙනා Excel එකේ Quotation / Artwork / Job වර්ග / අවශ්‍ය Raw ටික ටයිප් කරලා, Excel එකේ File → Save As → CSV (.csv) කරලා, මෙතන Upload කරන්න. Rows ටික Job එකට Items + Raw Materials විදියට වැටෙනවා.</p><div class="flex flex-wrap gap-2"><button onclick="radsDownloadJobExcelTemplate()" class="bg-blue-600 text-white px-4 py-2 rounded-xl font-black">📥 Excel Template ගන්න</button><label class="bg-green-700 text-white px-4 py-2 rounded-xl font-black cursor-pointer">📥 Import CSV<input type="file" accept=".csv,.xlsx,.xls" onchange="radsUploadJobExcel('${txt(j.id)}',this)" class="hidden" /></label></div><div class="bg-yellow-50 border border-yellow-300 p-3 rounded-xl space-y-2 mt-2"><p class="font-bold">Storage one na! File eka kohewath Upload wenne na - datta kelinma Job ekata Save wenawa.</p><p class="font-bold">Copy-Paste: Excel eke Rows tika Copy (Ctrl+C) karala, methana Paste (Ctrl+V) karala Save karanna:</p><textarea id="paste_excel_${txt(j.id)}" rows="4" class="w-full border rounded-xl p-2 text-sm" placeholder="Excel eken Copy karala methana Paste karanna..."></textarea><button onclick="radsPasteJobExcel('${txt(j.id)}')" class="bg-black text-white px-4 py-2 rounded-xl font-black">Paste karapu tika Job ekata Save karanna</button></div>${(j.rawMaterials||[]).length?`<div><b>Raw Materials (${j.rawMaterials.length}):</b> ${(j.rawMaterials||[]).map(r=>`${txt(r.name)} x ${r.qty} (for ${txt(r.forItem||'')})`).join(' | ')}</div>`:''}</div>
       <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border space-y-2"><h3 class="font-black ${big}">🐞 Bugs / Pendings</h3><div class="flex gap-2"><input id="jb_bug" placeholder="Bug / ප්‍රශ්නේ දාන්න" class="flex-1 border rounded-lg px-2 py-2 font-bold" /><button onclick="radsAddJobBug('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">+ Bug</button></div>${bugs.length?bugs.map((b,i)=>`<div class="border rounded-xl p-2 flex justify-between gap-2"><span>🐞 ${txt(b.text)} <span class="text-gray-500 text-xs">- ${txt(b.by||'')} ${txt(b.date||'')}</span></span><button onclick="radsDeleteJobBug('${txt(j.id)}',${i})" class="text-red-700 font-black">🗑️</button></div>`).join(''):'<p class="text-gray-500">Bugs නෑ ✅</p>'}</div>
       <div class="bg-white ${tv?'text-black':''} p-4 rounded-2xl shadow border flex flex-wrap gap-2 items-center justify-between"><span class="font-black">Delete Line: <b>${deleteLine}</b></span><div class="flex gap-2">${isBossOrFamily(ui.user)?`<button onclick="radsCloseJobLine('${txt(j.id)}')" class="bg-black text-white px-4 py-2 rounded-xl font-black">✅ Job Closed කරන්න</button>`:''}${isBossOrFamily(ui.user)?`<button onclick="radsDeleteJob('${txt(j.id)}')" class="bg-red-600 text-white px-4 py-2 rounded-xl font-black">🗑️ Job Delete</button>`:''}</div></div>
     </div>`;
@@ -3148,6 +3258,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
   function renderJobs() {
     autoDeleteFinishedJobs();
+    if(ui.bossTvMode) return renderBossTV();
     if(ui.mobileTickJobId){ const mj=cloudData.jobs.find(x=>x.id===ui.mobileTickJobId); if(mj) return renderMobileTick(mj); ui.mobileTickJobId=null; }
     if(ui.jobTvMode && !ui.jobDetailId) return renderJobTVOutput();
     if(ui.jobDetailId){ const dj=cloudData.jobs.find(x=>x.id===ui.jobDetailId); if(dj) return renderJobDetail(dj); ui.jobDetailId=null; }
@@ -3190,7 +3301,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
         ${designerMode?'':`<button class="bg-black text-white px-3 py-2 rounded" onclick="ui.myJobsOnly=!ui.myJobsOnly; render()">${ui.myJobsOnly?'සියලු Jobs බලන්න':'මට අදාළ Jobs බලන්න'}</button>`}
         <div class="flex flex-wrap gap-2">
-          <button onclick="radsOpenJobTVTab()" class="bg-black text-white px-4 py-2 rounded font-black">📺 TV Output - වෙනම Tab එකක Full Screen</button>
+          <button onclick="radsOpenJobTVTab()" class="bg-black text-white px-4 py-2 rounded font-black">📺 TV Output - Jobs විතරයි</button>
+          <button onclick="radsOpenBossTVTab()" class="bg-red-700 text-white px-4 py-2 rounded font-black">👑 Boss TV - මුළු System එකම (Cashier 03 + Jobs + Stock)</button>
           <button onclick="radsExportFinishedJobsExcel()" class="bg-green-700 text-white px-3 py-2 rounded font-black">📊 Finished Jobs Excel</button>
           <button onclick="radsExportArchiveExcel()" class="bg-gray-700 text-white px-3 py-2 rounded font-black">📊 Deleted (6 Months) Archive Excel (${(cloudData.finishedJobsArchive||[]).length})</button>
           <span class="text-xs font-bold text-gray-600 self-center">Finished Job එකක් මාස 6කින් තනියම Delete වෙනවා. Delete වෙන්න කලින් Excel ගන්න පුළුවන්, Delete වුණාට පස්සෙත් Archive Excel එකෙන් ගන්න පුළුවන්.</span>
@@ -3219,6 +3331,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                      ${(()=>{ const vb=j.vehicleBookings||[]; const onWay=vb.filter(b=>b.gpsLink&&b.status==='On the Way').length; const places=vb.filter(b=>b.place).map(b=>b.place).join(', '); return vb.length?`<button onclick="radsOpenJobDetail('${txt(j.id)}')" class="bg-green-100 px-2 py-0.5 rounded font-bold">🚚 Vehicle: ${vb.length} ${places?` | 📍 ${places}`:''} ${onWay?` | GPS Live: ${onWay}`:''}</button>`:''; })()}
                      ${j.steps.JobComplete?`<span class="bg-red-100 px-2 py-0.5 rounded font-bold">🗑️ Delete වෙන්න තියෙන්නේ දවස් ${jobDaysUntilDelete(j)??'-'}ක් ( ${jobDeleteDate(j)?jobDeleteDate(j).toISOString().slice(0,10):''} )</span>`:''}
                      <button onclick="radsExportJobExcel('${txt(j.id)}')" class="bg-green-700 text-white px-2 py-0.5 rounded text-[11px]">📊 Excel</button>
+                     <span class="bg-purple-100 px-2 py-0.5 rounded font-bold">👑 Admin: ${txt(j.adminName||j.giver||'-')}</span>
                      <button onclick="radsOpenMobileTick('${txt(j.id)}')" class="bg-green-600 text-white px-2 py-0.5 rounded text-[11px]">📱 Mobile Tick</button>
                      <button onclick="radsOpenJobDetail('${txt(j.id)}')" class="bg-black text-white px-2 py-0.5 rounded text-[11px]">👁️ විස්තර / Monitor</button>
                     ${!designerMode ? `<span class="text-cyan-800">🏦 Bank Paid: Rs.${j.bankPaid || 0}</span>` : ''}
