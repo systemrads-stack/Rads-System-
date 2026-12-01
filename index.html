@@ -1713,7 +1713,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
     <button class="no-print" onclick="window.print()" style="padding:10px 20px;background:#000;color:#fff;border-radius:8px">🖨️ Print / Save as PDF - Book එක</button>
     <h1>ROSHAN ADVERTISING SERVICES (PVT) LTD.</h1><p style="text-align:center"><b>BILL BOOK - ${from} සිට ${to} දක්වා</b><br/>Medirigiriya • Total Bills: ${bills.length} | Total: Rs.${total.toLocaleString()} | Paid: Rs.${paid.toLocaleString()}</p>
     <table><tr><th>#</th><th>Date</th><th>Bill No</th><th>Customer</th><th>Items</th><th>Cashier</th><th>Total</th><th>Paid</th><th>Balance</th></tr>
-    ${bills.map((b,i)=>`<tr><td>${i+1}</td><td>${b.date||''}</td><td>${b.id}</td><td>${(b.customer||'').replace(/</g,'&lt;')}</td><td>${(b.items||[]).map(it=>it.name).join(', ')}</td><td>${b.cashier||''}</td><td>${Number(b.total||0).toLocaleString()}</td><td>${(Number(b.advance||0)+Number(b.bankPaid||0)).toLocaleString()}</td><td>${Number(b.balance||0).toLocaleString()}</td></tr>`).join('')}
+    ${bills.map((b,i)=>`<tr><td>${i+1}</td><td>${b.date||''}</td><td>${b.id}</td><td>${(b.customer||'').replace(/</g,'&lt;')}</td><td>${(b.items||[]).map(it=>it.name).join(', ')}</td><td>${txt(billSplitText(b))}</td><td>${Number(b.total||0).toLocaleString()}</td><td>${(Number(b.advance||0)+Number(b.bankPaid||0)).toLocaleString()}</td><td>${Number(b.balance||0).toLocaleString()}</td></tr>`).join('')}
     </table><p>--- End of Book ---</p></body></html>`);
     win.document.close();
   };
@@ -1767,7 +1767,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
     cloudData.bills.filter(b => b.date.startsWith(monthPrefix) && b.status !== 'Void').forEach(b => {
       const paidAmt = (b.advance || 0) + (b.bankPaid || 0);
       const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-      csv += [b.id, b.date, b.customer, b.payMethod || 'Cash', b.cashier, b.floor, b.total, paidAmt, b.balance, b.status].map(csvCell).join(',') + '\n';
+      csv += [b.id, b.date, b.customer, b.payMethod || 'Cash', b.cashier, b.floor, b.total, paidAmt, b.balance, b.status, billSplitText(b)].map(csvCell).join(',') + '\n';
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -3501,7 +3501,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">${subChip('report','income')} 1. සල්ලි ආපු විදිය (DETAILED INCOME — BILLS & TRANSFERS)</h3>
             <table class="w-full border-collapse text-[11px]">
               <tr class="border-b font-bold"><th class="p-1 text-left">Bill/Ref</th><th class="p-1 text-left">Customer & Items</th><th class="p-1 text-left">Mode</th><th class="p-1 text-right">Total</th><th class="p-1 text-right">Received</th><th class="p-1 text-right">Due</th></tr>
-              ${todayBills.map(b => `<tr class="border-b"><td class="p-1 font-bold">${b.id}</td><td class="p-1">${txt(b.customer)} (${txt(b.items.map(i=>i.name).join(', '))})</td><td class="p-1">${b.payMethod||'Cash'}<br><span class="text-[10px] text-gray-500">👤 ${txt(billCashierLabel(normalizeFloor(b.floor||'Ground')))}${b.cashier?' · '+txt(b.cashier):''}</span></td><td class="p-1 text-right">Rs.${b.total}</td><td class="p-1 text-right font-bold text-green-700">Rs.${(b.advance||0)+(b.bankPaid||0)}</td><td class="p-1 text-right text-red-700">Rs.${b.balance}</td></tr>`).join('')}
+              ${todayBills.map(b => `<tr class="border-b"><td class="p-1 font-bold">${b.id}</td><td class="p-1">${txt(b.customer)} (${txt(b.items.map(i=>i.name).join(', '))})</td><td class="p-1">${b.payMethod||'Cash'}<br><span class="text-[10px] text-gray-500">👤 ${txt(billSplitText(b))}</span></td><td class="p-1 text-right">Rs.${b.total}</td><td class="p-1 text-right font-bold text-green-700">Rs.${(b.advance||0)+(b.bankPaid||0)}</td><td class="p-1 text-right text-red-700">Rs.${b.balance}</td></tr>`).join('')}
               ${todayBank.map(bt => `<tr class="border-b bg-cyan-50"><td class="p-1 font-bold">${bt.ref}</td><td class="p-1">${txt(bt.customer)}</td><td class="p-1">Bank Transfer</td><td class="p-1 text-right">-</td><td class="p-1 text-right font-bold text-cyan-800">Rs.${bt.amount}</td><td class="p-1 text-right">0</td></tr>`).join('')}
             </table>
           </div>
@@ -3961,9 +3961,27 @@ function draftReceipt(id) {
   d.items.forEach(it=>{ it.section = billCashierLabel(normalizeFloor(it.floor||d.floor)); }); // V12: preview එකේත් හැම item එකකම Cashier එක පෙන්නන්න
   return printableBill({...d,id,date:(d.date||todayISO()),time:d.time||getColomboNow().toTimeString().slice(0,5),cashier:ui.user.name,floor:d.items.some(isPlate)?'Ground':d.floor,total,paid,balance:Math.max(0,total-paid)},true);
 }
+// FIX: Bill එකේ සල්ලි ගිය Cashier Split එක - Cash Payment තියෙනවනම් ඒකෙන්, නැත්නම් Item වලින්.
+// උදා: Flex (Upper A) 11700 + Sticker (Ground) 2000 -> [{Upper A, 11700}, {Ground, 2000}]
+function billCashierSplit(b){
+  const by={}; const order=[];
+  const add=(f,a)=>{ f=normalizeFloor(f); a=Number(a)||0; if(a<=0)return; if(by[f]==null){by[f]=0;order.push(f);} by[f]=fixed(by[f]+a); };
+  const pays=(b.payments||[]).filter(p=>p.method==='Cash'&&Number(p.amount)>0);
+  if(pays.length){ pays.forEach(p=>add(p.floor,p.amount)); }
+  else{
+    (b.items||[]).forEach(i=>add(i.floor||b.floor, Number(i.price||0)*Number(i.qty||1)));
+    if(Number(b.serviceCharge)>0) add(((b.items||[])[0]||{}).floor||b.floor, b.serviceCharge);
+  }
+  const floors=cashierFloors();
+  return order.map(f=>({floor:f,label:floors[f]||f,amount:by[f]}));
+}
+function billSplitText(b){
+  const s=billCashierSplit(b);
+  return s.length? s.map(x=>`${x.label} Rs. ${currency(x.amount)}`).join(' + ') : '—';
+}
 function printableBill(b,draft=false) {
   const paid = draft ? b.paid : Number(b.advance||0)+Number(b.bankPaid||0);
-  const floor = normalizeFloor(b.floor); const section = billCashierLabel(floor); // V12: receipt shows Cashier A / Cashier B / Ground
+  const floor = normalizeFloor(b.floor); // FIX: Receipt එකේ එක Cashier කෙනෙක් නෙවෙයි - Item ගානේ Cashier + Split පෙන්නනවා
   const name = [b.title,b.customer].filter(Boolean).join(' ') || '—';
   return `<article class="rads-receipt" style="padding:1.5mm">
     <h2>ROSHAN ADVERTISING</h2><center>SERVICES (PVT) LTD.<br>Medirigiriya - 027 224 8828</center><hr>
@@ -3971,13 +3989,14 @@ function printableBill(b,draft=false) {
     <div>Your Name: ${txt(name)}</div>
     ${b.custPhone?`<div>WhatsApp: ${txt(b.custPhone)}</div>`:''}
     ${b.vehicle?`<div>Vehicle: ${txt(b.vehicle)}</div>`:''}
-    <div>Cashier: ${txt(b.cashier)}${section?' ('+txt(section)+')':''}</div>
+    <div>Billed by: ${txt(b.cashier||'—')}</div><div>💰 ${draft?'Cashier Split':((b.payments||[]).some(p=>p.method==='Cash'&&Number(p.amount)>0)?'Cashier Split (ලැබුණු සල්ලි)':(Number(paid)>0?'Cashier Split (Bank)':'Cashier Split (තවම ගෙවලා නැහැ - බෙදෙන විදිය)'))}: ${txt(billSplitText(b))}</div>
 
     <div>Payment: ${txt(b.payMethod||'Cash')}</div><hr>
     ${b.items.map(i=>{
       const hasRate=Number(i.rate)>0;
       const unit=hasRate&&Number(i.w)>0&&Number(i.h)>0?'sq ft':'unit';
-      return `<div>${txt(i.name||i.baseName||'Item')}</div>
+      const iLabel=(cashierFloors()[normalizeFloor(i.floor||b.floor)]||normalizeFloor(i.floor||b.floor));
+      return `<div>${txt(i.name||i.baseName||'Item')} <span style="font-size:11px">· ${txt(iLabel)}</span></div>
         <div style="font-size:12px">Rate: Rs. ${currency(hasRate?i.rate:i.price)} / ${unit}</div>
         <div class="rads-line"><span>${txt(i.qty)} × ${currency(i.price)}</span><span>${currency(i.qty*i.price)}</span></div>`;
     }).join('')}
