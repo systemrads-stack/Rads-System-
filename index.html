@@ -580,13 +580,15 @@
     return `<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-gray-600 text-white">1+ Yr</span>`;
   }
 
-  function calcCashierBalances(forDate) {
-    const today = forDate || getColomboDate();
-    const res = { Ground: 0, Upper: 0, Counter3: 0, Total: 0, todayCashIncome: 0, todayBankIncome: 0, todayExpenses: 0, todayTeaDeducted: 0 };
-
-    // FIX: සල්ලි යන්නේ Payment එක ගත්ත Cashier ට - Payment එකේ දිනය + Floor එකෙන්.
+  function calcCashierBalances(forDate, state) {
+    // forDate එකක් වෙනුවට State එකක් ආවොත් (commit ඇතුළෙන් calcCashierBalances(s)) ඒ State එකේ අද Balance එක ගන්නවා.
+    let today, data;
+    if (forDate && typeof forDate === 'object') { data = forDate; today = getColomboDate(); }
+    else { today = forDate || getColomboDate(); data = state || cloudData; }
+    const res = { Ground: 0, Upper: 0, Counter3: 0, Total: 0, todayCashIncome: 0, todayBankIncome: 0, todayExpenses: 0, todayTeaDeducted: 0, todayWithdrawals: 0, todayBBDAllocated: 0 };
+     // FIX: සල්ලි යන්නේ Payment එක ගත්ත Cashier ට - Payment එකේ දිනය + Floor එකෙන්.
      // Bill කැපුවම Item Floor වලින්, Collect කළාම Collect කරපු Cashier ට. ඊයේ Bill එකක් අද Collect කළොත් අද Balance එකටම එනවා.
-     paymentRows(cloudData).filter(p => p.date === today).forEach(p => {
+     paymentRows(data).filter(p => p.date === today).forEach(p => {
        const amt = Number(p.amount || 0);
        if (p.method === 'Cash') {
          res.todayCashIncome += amt;
@@ -596,28 +598,39 @@
          res.todayBankIncome += amt;
        }
      });
-
-    (cloudData.bankTransfers || []).filter(bt => bt.date === today).forEach(bt => {
+     (data.bankTransfers || []).filter(bt => bt.date === today).forEach(bt => {
       res.todayBankIncome += Number(bt.amount || 0);
     });
-
-    cloudData.extraWorks.filter(e => e.date === today).forEach(e => {
+     (data.extraWorks || []).filter(e => e.date === today && !e.voidDetails).forEach(e => {
       const amt = Number(e.amount || 0);
-      res.todayExpenses += amt;
+      if (e.kind === 'withdrawal') res.todayWithdrawals += amt; else res.todayExpenses += amt;
       const f = normalizeFloor(e.floor);
       if (res[f] !== undefined) res[f] -= amt;
       else res.Ground -= amt;
     });
-
-    (cloudData.teaTransfers || []).filter(t => t.date === today).forEach(t => {
+     (data.teaTransfers || []).filter(t => t.date === today && !t.voidDetails).forEach(t => {
       const amt = Number(t.amount || 0);
       res.todayTeaDeducted += amt;
       const f = normalizeFloor(t.floor);
       if (res[f] !== undefined) res[f] -= amt;
       else res.Ground -= amt;
     });
-
-    res.Total = res.Ground + res.Upper + (res.Counter3||0);
+     // Petty: අද නිකුත් කළා නම් අඩු වෙනවා, අද ආපහු දුන්නා නම් (Settle) එකතු වෙනවා.
+     (data.pettyAdvances || []).forEach(a => {
+      if (a.voidDetails || !Object.hasOwn(cashierFloors(data), a.floor)) return;
+      const f = normalizeFloor(a.floor);
+      if (a.issuedDate === today) { if (res[f] !== undefined) res[f] -= Number(a.amount || 0); else res.Ground -= Number(a.amount || 0); }
+      if (a.settledDate === today) { if (res[f] !== undefined) res[f] += Number(a.returned || 0); else res.Ground += Number(a.returned || 0); }
+    });
+     // BBD: අද වෙන් කරපු BBD එක වෙන් කරපු Cashier එකෙන්ම අඩු කරනවා (Upper A / Upper B විතරයි).
+     (data.bbdAllocations || []).filter(a => a.date === today && !a.voidDetails).forEach(a => {
+      const amt = Number(a.amount || 0);
+      res.todayBBDAllocated += amt;
+      const f = normalizeFloor(a.floor);
+      if (res[f] !== undefined) res[f] -= amt;
+      else res.Ground -= amt;
+    });
+     res.Total = res.Ground + res.Upper + (res.Counter3||0);
     return res;
   }
 
@@ -1475,7 +1488,10 @@ window.radsBBDAllocate = async (fromReminder=false) => {
   if(!isBillingRole())return;
   const bal=bbdBalanceOf(cloudData);
   if(bal!==0)return alert('BBD එකේ තාම Rs. '+currency(bal)+' ඉතුරුයි. ඉතිරිය රු. 0 වුණාම තමයි නැවත වෙන් කරන්න පුළුවන්.');
-  const floor = fromReminder ? (cloudData.bbdReminder?.floor||ui.selectedCashierFloor) : (document.getElementById('bbd_floor')?.value||ui.selectedCashierFloor);
+  let floor = fromReminder ? (cloudData.bbdReminder?.floor||ui.selectedCashierFloor) : (document.getElementById('bbd_floor')?.value||ui.selectedCashierFloor);
+   floor = normalizeFloor(floor);
+   // BBD අඩු වෙන්නේ Upper A / Upper B මගින් විතරයි - Ground / වෙන එකක් ආවොත් Upper A ට දානවා.
+   if (floor !== 'Upper' && floor !== 'Counter3') floor = 'Upper';
   const avail=calcCashierBalances()[floor]||0;
   if(avail<1000){
     if(confirm(`⚠️ ${cashierFloors()[floor]} එකේ තියෙන්නේ Rs. ${currency(avail)} යි.\n\nමුදල් ප්‍රමාණවත් වුණාම මේ Cashier එකෙන් රු. 1,000 වෙන් කරන්න මතක් කරන්නද?`)){
@@ -1489,7 +1505,8 @@ window.radsBBDAllocate = async (fromReminder=false) => {
     await commitUpdate('BBD allocate',(s,p)=>{
       if(!isManagerOrCashier(p))throw Error('Cashier access අවශ්‍යයි.');
       if(bbdBalanceOf(s)!==0)throw Error('BBD එකේ තාම ඉතිරියක් තියෙනවා.');
-      if(calcCashierBalances(s)[floor]<1000)throw Error('Cashier එකේ ප්‍රමාණවත් මුදල් නැහැ.');
+      if (floor !== 'Upper' && floor !== 'Counter3') throw Error('BBD අඩු වෙන්නේ Upper A / Upper B මගින් විතරයි.');
+       if(calcCashierBalances(s)[floor]<1000)throw Error('Cashier එකේ ප්‍රමාණවත් මුදල් නැහැ.');
       s.bbdBalance=1000;
       (s.bbdAllocations||=[]).unshift({id,date,floor,amount:1000,by:p.name});
       (s.bbdHistory||=[]).unshift({id,date,type:'allocate',amount:1000,person:p.name,floor,reason:'BBD නැවත වෙන් කිරීම — '+cashierFloors()[floor],balanceAfter:1000,by:p.name});
@@ -2722,7 +2739,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div class="bg-white p-4 rounded-2xl shadow border space-y-3">
           <h3 class="font-black text-sm">🔄 BBD නැවත වෙන් කරන්න — රු. 1,000 (BBD ඉතිරිය රු. 0 වුණාම විතරයි)</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label class="text-xs font-bold">කෝන් Cashier එකෙන්ද වෙන් කරන්නේ?<select id="bbd_floor" class="w-full border rounded-lg px-2 py-1.5 text-xs font-bold mt-1">${cashierOptions(ui.selectedCashierFloor)}</select></label>
+            <label class="text-xs font-bold">කෝන් Cashier එකෙන්ද වෙන් කරන්නේ? (Upper A / Upper B විතරයි)<select id="bbd_floor" class="w-full border rounded-lg px-2 py-1.5 text-xs font-bold mt-1"><option value="Upper" ${normalizeFloor(ui.selectedCashierFloor)==='Upper'?'selected':''}>Upper A</option><option value="Counter3" ${normalizeFloor(ui.selectedCashierFloor)==='Counter3'?'selected':''}>Upper B</option></select></label>
             <div class="flex items-end"><button onclick="radsBBDAllocate(false)" class="bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-black w-full" ${bal!==0?'disabled':''}>+ රු. 1,000 වෙන් කරන්න</button></div>
           </div>
           ${bal!==0 ? '<p class="text-[11px] text-amber-700 font-bold">⚠️ BBD එකේ තාම Rs. '+currency(bal)+' ඉතුරුයි. ඉතිරිය රු. 0 වුණාම තමයි නැවත වෙන් කරන්න පුළුවන්.</p>' : '<p class="text-[11px] text-gray-500">තෝරපු Cashier එකෙන් රු. 1,000 අඩු වෙලා BBD එකට එකතු වෙනවා.</p>'}
@@ -3287,11 +3304,26 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const todayBills = paymentRows(cloudData).filter(p=>p.date===today).map(p=>{const b=cloudData.bills.find(b=>b.id===p.bill);return {...b,advance:p.amount,bankPaid:0,payMethod:p.method};});
     const todayExpenses = cloudData.extraWorks.filter(e => e.date === today && !e.voidDetails);
     const todayBank = (cloudData.bankTransfers || []).filter(bt => bt.date === today);
+    // Tea Money: අද ආපු අය (Rs. 100/කෙනෙක්) + Cashier 03 අද Income + Number Plate
+    const teaPresent = (cloudData.staff || []).filter(s => !s.disabled && teaAttendanceFor(s, today) === true);
+    const teaExpenseToday = teaPresent.length * 100;
+    const teaPendingToday = teaPending(cloudData, today);
+    const c3Inc = paymentRows(cloudData).filter(pr => pr.date === today && normalizeFloor(pr.floor || pr.cashierFloor || '') === 'Counter3').reduce((s, pr) => s + Number(pr.amount || 0), 0);
+    const plateBillsToday = (cloudData.bills || []).filter(b => b.status !== 'Void' && b.date === today && (b.items || []).some(isPlate));
+    const plateTotalToday = plateBillsToday.reduce((s, b) => s + Number(b.total || 0), 0);
+    const plateReceivedToday = paymentRows(cloudData).filter(p => p.date === today && plateBillsToday.some(b => b.id === p.bill)).reduce((s, p) => s + Number(p.amount || 0), 0);
 
     const roshanPhone = cloudData.staff.find(s => s.id === 'PC01')?.tel || '+94776514284';
     const swarnaPhone = cloudData.staff.find(s => s.id === 'PC14')?.tel || '+94777299290';
 
-    const detailedWaMsg = `📊 *ROSHAN ADVERTISING — DETAILED DAILY REPORT (${today})*\n\n*1. INCOME BREAKDOWN:*\n${todayBills.map(b => `• ${b.id} (${b.customer}): Rs.${(b.advance||0)+(b.bankPaid||0)} [${b.payMethod||'Cash'}]`).join('\n') || '• No Bills'}\n\n*2. EXPENSES BREAKDOWN:*\n${todayExpenses.map(e => `• ${e.reason} (${e.person}): Rs.${e.amount}`).join('\n') || '• No Expenses'}\n\n*3. SUMMARY TOTALS:*\n💰 Cash Drawer: Rs. ${bals.Total}\n🧾 Cashier 01 Ground: Rs. ${bals.Ground}\n🧾 Cashier 02 Upper A: Rs. ${bals.Upper}\n🧾 Cashier 03 Upper B: Rs. ${bals.Counter3}\n🏦 Bank Transfers: Rs. ${bals.todayBankIncome}\n💸 Expenses: Rs. ${bals.todayExpenses}\n📈 Month Net (1-30): Rs. ${mStats.mNet}`;
+    const detailedWaMsg = `📊 *ROSHAN ADVERTISING — DETAILED DAILY REPORT (${today})*\n\n*1. INCOME BREAKDOWN:*\n${todayBills.map(b => `• ${b.id} (${b.customer}): Rs.${(b.advance||0)+(b.bankPaid||0)} [${b.payMethod||'Cash'}]`).join('\n') || '• No Bills'}\n\n*2. EXPENSES BREAKDOWN:*\n${todayExpenses.map(e => `• ${e.reason} (${e.person}): Rs.${e.amount}`).join('\n') || '• No Expenses'}\n\n*3. SUMMARY TOTALS:*\n💰 Cash Drawer: Rs. ${bals.Total}\n🧾 Cashier 01 Ground: Rs. ${bals.Ground}\n🧾 Cashier 02 Upper A: Rs. ${bals.Upper}\n🧾 Cashier 03 Upper B: Rs. ${bals.Counter3}
+🔢 Number Plate: Rs. ${plateReceivedToday} (${plateBillsToday.length} Bills)\n🏦 Bank Transfers: Rs. ${bals.todayBankIncome}\n💸 Expenses: Rs. ${bals.todayExpenses}\n📈 Month Net (1-30): Rs. ${mStats.mNet}
+
+*4. TEA MONEY (☕):*
+👥 අද ආපු අය: ${teaPresent.length} දෙනෙක්
+💸 අද තේ වියදම: Rs. ${teaExpenseToday}
+🏦 අද Purse එකට ගියේ: Rs. ${bals.todayTeaDeducted}
+⏳ තාම Purse එකට නොගිය: Rs. ${teaPendingToday}`;
 
     return `
       <div class="max-w-4xl mx-auto p-4 space-y-4">
@@ -3364,6 +3396,15 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </table>
           </div>
 
+          <div class="bg-amber-50 p-3 rounded-xl border border-amber-300 space-y-1">
+            <h3 class="font-black text-xs mb-1">2C. ☕ තේ සල්ලි (TEA MONEY)</h3>
+            <div class="flex justify-between"><span>👥 අද ආපු අය (තේ ගත්ත අය):</span><b>${teaPresent.length} දෙනෙක්</b></div>
+            <div class="text-[11px] text-gray-600">${teaPresent.map(s => txt(s.name)).join(', ') || '—'}</div>
+            <div class="flex justify-between"><span>💸 අද තේ වියදම (Rs. 100 × ${teaPresent.length}):</span><b class="text-red-700">Rs. ${teaExpenseToday.toLocaleString()}</b></div>
+            <div class="flex justify-between"><span>🏦 අද Purse එකට ගියේ:</span><b>Rs. ${bals.todayTeaDeducted.toLocaleString()}</b></div>
+            <div class="flex justify-between"><span>⏳ තාම Purse එකට නොගිය:</span><b>Rs. ${teaPendingToday.toLocaleString()}</b></div>
+            <div class="flex justify-between"><span>👛 Purse එකේ දැන් තියෙන ගාන:</span><b>Rs. ${Number(cloudData.teaPurse || 0).toLocaleString()}</b></div>
+          </div>
           <div class="bg-white p-3 rounded-xl border space-y-1">
             <h3 class="font-black text-xs mb-1">2B. CASHIER WISE - 6PM REPORT (Cashier 01 / 02 / 03 වෙන් වෙන් වශයෙන්)</h3>
             <table class="w-full border-collapse text-[11px]">
@@ -3385,6 +3426,14 @@ window.withdrawMyTeaMoney = async (staffId) => {
             <div class="flex justify-between"><span>Today Cash Received:</span><b>Rs. ${bals.todayCashIncome}</b></div>
             <div class="flex justify-between"><span>Today Bank Transfers Received:</span><b>Rs. ${bals.todayBankIncome}</b></div>
             <div class="flex justify-between"><span>Family withdrawals:</span><b>Rs. ${bals.todayWithdrawals}</b></div><div class="flex justify-between"><span>Today Expenses & Tea Deducted:</span><b>Rs. ${bals.todayExpenses + bals.todayTeaDeducted}</b></div>
+            <div class="bg-blue-50 border border-blue-300 rounded-xl p-2 space-y-1">
+              <div class="flex justify-between text-xs font-black"><span>🧾 Cashier 03 - Upper B එකතුව:</span><span>Rs. ${bals.Counter3.toLocaleString()}</span></div>
+              <div class="flex justify-between text-[11px] text-gray-600"><span>අද Cashier 03 Income:</span><span>Rs. ${c3Inc.toLocaleString()}</span></div>
+            </div>
+            <div class="bg-violet-50 border border-violet-300 rounded-xl p-2 space-y-1">
+              <div class="flex justify-between text-xs font-black"><span>🔢 Number Plate - අද කැපුණු Bills:</span><span>${plateBillsToday.length} Bills · Rs. ${plateTotalToday.toLocaleString()}</span></div>
+              <div class="flex justify-between text-[11px] text-gray-600"><span>අද Number Plate වලින් ලැබුණු මුදල:</span><span>Rs. ${plateReceivedToday.toLocaleString()}</span></div>
+            </div>
             <div class="flex justify-between text-sm font-black border-t pt-1 text-emerald-800"><span>CASH IN HAND</span><span>Rs. ${bals.Total}</span></div>
             <div>${cashierBalanceList(bals)}</div><div class="flex justify-between text-xs font-bold pt-1"><span>Month Balance (1–30): Rs. ${mStats.mNet}</span><span>6-Month Carried Summary: Rs. ${(cloudData.sixMonthSummary?.halfYearIncome || 0) - (cloudData.sixMonthSummary?.halfYearExpenses || 0)}</span></div>
           </div>
