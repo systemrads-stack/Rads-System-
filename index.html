@@ -3446,7 +3446,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const teaPresent = (cloudData.staff || []).filter(s => !s.disabled && teaAttendanceFor(s, today) === true);
     const teaExpenseToday = teaPresent.length * 100;
     const teaPendingToday = teaPending(cloudData, today);
-    const c3Inc = paymentRows(cloudData).filter(pr => pr.date === today && normalizeFloor(pr.floor || pr.cashierFloor || '') === 'Counter3').reduce((s, pr) => s + Number(pr.amount || 0), 0);
     const plateBillsToday = (cloudData.bills || []).filter(b => b.status !== 'Void' && b.date === today && (b.items || []).some(isPlate));
     const plateTotalToday = plateBillsToday.reduce((s, b) => s + Number(b.total || 0), 0);
     const plateReceivedToday = paymentRows(cloudData).filter(p => p.date === today && plateBillsToday.some(b => b.id === p.bill)).reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -3500,9 +3499,9 @@ window.withdrawMyTeaMoney = async (staffId) => {
           <div>
             <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">${subChip('report','income')} 1. සල්ලි ආපු විදිය (DETAILED INCOME — BILLS & TRANSFERS)</h3>
             <table class="w-full border-collapse text-[11px]">
-              <tr class="border-b font-bold"><th class="p-1 text-left">Bill/Ref</th><th class="p-1 text-left">Customer & Items</th><th class="p-1 text-left">Mode</th><th class="p-1 text-right">Total</th><th class="p-1 text-right">Received</th><th class="p-1 text-right">Due</th></tr>
-              ${todayBills.map(b => `<tr class="border-b"><td class="p-1 font-bold">${b.id}</td><td class="p-1">${txt(b.customer)} (${txt(b.items.map(i=>i.name).join(', '))})</td><td class="p-1">${b.payMethod||'Cash'}<br><span class="text-[10px] text-gray-500">👤 ${txt(billSplitText(b))}</span></td><td class="p-1 text-right">Rs.${b.total}</td><td class="p-1 text-right font-bold text-green-700">Rs.${(b.advance||0)+(b.bankPaid||0)}</td><td class="p-1 text-right text-red-700">Rs.${b.balance}</td></tr>`).join('')}
-              ${todayBank.map(bt => `<tr class="border-b bg-cyan-50"><td class="p-1 font-bold">${bt.ref}</td><td class="p-1">${txt(bt.customer)}</td><td class="p-1">Bank Transfer</td><td class="p-1 text-right">-</td><td class="p-1 text-right font-bold text-cyan-800">Rs.${bt.amount}</td><td class="p-1 text-right">0</td></tr>`).join('')}
+              <tr class="border-b font-bold"><th class="p-1 text-left">Bill/Ref</th><th class="p-1 text-left">Customer & Items</th><th class="p-1 text-left">Mode</th><th class="p-1 text-right">Received</th><th class="p-1 text-right">Due</th></tr>
+              ${todayBills.map(b => `<tr class="border-b"><td class="p-1 font-bold">${b.id}</td><td class="p-1">${txt(b.customer)} (${txt(b.items.map(i=>i.name).join(', '))})</td><td class="p-1">${b.payMethod||'Cash'} · <span class="text-[10px] text-gray-500">👤 ${txt(billSplitText(b))}</span></td><td class="p-1 text-right font-bold text-green-700">Rs.${(b.advance||0)+(b.bankPaid||0)}</td><td class="p-1 text-right text-red-700">Rs.${b.balance}</td></tr>`).join('')}
+              ${todayBank.map(bt => `<tr class="border-b bg-cyan-50"><td class="p-1 font-bold">${bt.ref}</td><td class="p-1">${txt(bt.customer)}</td><td class="p-1">Bank Transfer</td><td class="p-1 text-right font-bold text-cyan-800">Rs.${bt.amount}</td><td class="p-1 text-right">0</td></tr>`).join('')}
             </table>
           </div>
 
@@ -3538,13 +3537,15 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
           <div class="bg-gray-50 p-3 rounded-xl border space-y-1">
             <h3 class="font-black text-xs mb-1">${subChip('report','summary')} 3. SUMMARY TOTALS (අවසාන ශේෂයන්)</h3>
-            <div class="bg-white border rounded-xl p-2"><div class="flex justify-between text-xs font-bold"><span>🎯 අද Target: Rs. ${(window.radsDailyTarget||50000).toLocaleString()}</span><span>අද Income: Rs. ${bals.todayCashIncome.toLocaleString()} (${Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100)}%)</span></div><div class="w-full bg-gray-200 rounded-full h-3 mt-1"><div class="bg-emerald-500 h-3 rounded-full" style="width:${Math.min(100, Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100))}%"></div></div></div>
-            <div class="flex justify-between"><span>Today Cash Received:</span><b>Rs. ${bals.todayCashIncome}</b></div>
-            <div class="flex justify-between"><span>Today Bank Transfers Received:</span><b>Rs. ${bals.todayBankIncome}</b></div>
-            <div class="flex justify-between"><span>Family withdrawals:</span><b>Rs. ${bals.todayWithdrawals}</b></div><div class="flex justify-between"><span>Today Expenses & Tea Deducted:</span><b>Rs. ${bals.todayExpenses + bals.todayTeaDeducted}</b></div>
             <div class="bg-blue-50 border border-blue-300 rounded-xl p-2 space-y-1">
-              <div class="flex justify-between text-xs font-black"><span>🧾 Cashier 03 - Upper B එකතුව:</span><span>Rs. ${bals.Counter3.toLocaleString()}</span></div>
-              <div class="flex justify-between text-[11px] text-gray-600"><span>අද Cashier 03 Income:</span><span>Rs. ${c3Inc.toLocaleString()}</span></div>
+              <div class="flex justify-between text-xs font-black"><span>🧾 Cashier Wise — ආදායම් + ශේෂය</span><span></span></div>
+              ${['Ground','Upper','Counter3'].map(f=>{
+                const inc = paymentRows(cloudData).filter(pr=>pr.date===today && normalizeFloor(pr.floor||pr.cashierFloor||'')===f).reduce((s,pr)=>s+Number(pr.amount||0),0);
+                const exp = (cloudData.extraWorks||[]).filter(e=>e.date===today && !e.voidDetails && normalizeFloor(e.floor)===f).reduce((s,e)=>s+Number(e.amount||0),0);
+                const bal = inc - exp;
+                const label = f==='Ground'?'Ground':f==='Upper'?'Upper A':'Upper B';
+                return `<div class="flex justify-between text-[11px]"><span>${label}</span><span>ආදායම් Rs. ${inc.toLocaleString()} · ශේෂය Rs. ${bal.toLocaleString()}</span></div>`;
+              }).join('')}
             </div>
             <div class="bg-violet-50 border border-violet-300 rounded-xl p-2 space-y-1">
               <div class="flex justify-between text-xs font-black"><span>🔢 Number Plate - අද කැපුණු Bills:</span><span class="whitespace-nowrap">${plateBillsToday.length} Bills · Rs. ${plateTotalToday.toLocaleString()}</span></div>
@@ -3989,14 +3990,13 @@ function printableBill(b,draft=false) {
     <div>Your Name: ${txt(name)}</div>
     ${b.custPhone?`<div>WhatsApp: ${txt(b.custPhone)}</div>`:''}
     ${b.vehicle?`<div>Vehicle: ${txt(b.vehicle)}</div>`:''}
-    <div>Billed by: ${txt(b.cashier||'—')}</div><div>💰 ${draft?'Cashier Split':((b.payments||[]).some(p=>p.method==='Cash'&&Number(p.amount)>0)?'Cashier Split (ලැබුණු සල්ලි)':(Number(paid)>0?'Cashier Split (Bank)':'Cashier Split (තවම ගෙවලා නැහැ - බෙදෙන විදිය)'))}: ${txt(billSplitText(b))}</div>
+    <div>Billed by: ${txt(b.cashier||'—')}</div>
 
     <div>Payment: ${txt(b.payMethod||'Cash')}</div><hr>
     ${b.items.map(i=>{
       const hasRate=Number(i.rate)>0;
       const unit=hasRate&&Number(i.w)>0&&Number(i.h)>0?'sq ft':'unit';
-      const iLabel=(cashierFloors()[normalizeFloor(i.floor||b.floor)]||normalizeFloor(i.floor||b.floor));
-      return `<div>${txt(i.name||i.baseName||'Item')} <span style="font-size:11px">· ${txt(iLabel)}</span></div>
+      return `<div>${txt(i.name||i.baseName||'Item')}</div>
         <div style="font-size:12px">Rate: Rs. ${currency(hasRate?i.rate:i.price)} / ${unit}</div>
         <div class="rads-line"><span>${txt(i.qty)} × ${currency(i.price)}</span><span>${currency(i.qty*i.price)}</span></div>`;
     }).join('')}
