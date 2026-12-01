@@ -487,6 +487,7 @@
       cloudData = { ...cloudData, ...incoming }; ensureFlexStock(cloudData); window.cloudData = cloudData;
       applyChamodiPatch(cloudData); // <-- patched Chamodi -> Cashire B
       if (!Array.isArray(cloudData.rates)) cloudData.rates = RATE_CARD_ITEMS;
+      for(const _tp of (cloudData.staff||[])){ const _e=Math.max(0,Number(_tp.teaEarned||0)); _tp.teaEarned=_e; _tp.teaTaken=Math.max(0,Math.min(Number(_tp.teaTaken||0),_e)); }
       ui.lastPrintCount = (cloudData.printQueue || []).length;
       ui.lastPendingPrints = (cloudData.printQueue || []).filter(p => p.status === 'Pending Print').length;
       ui.lastDonePrints = (cloudData.printQueue || []).filter(p => p.status === 'Printed').length;
@@ -728,9 +729,9 @@
         key: 'stock_low_persistent',
         type: 'stock',
         noDismiss: true,
-        title: `⚠️ LOW STOCK ALERT (${lowStock.length} Items — රෝල් 1ක් හෝ ඊට අඩුයි!)`,
+        title: `⚠️ අඩු තොග (${lowStock.length} Items — රෝල් 1ක් හෝ ඊට අඩුයි!)`,
         msg: names,
-        waText: `⚠️ *RADS LOW STOCK ALERT:* පහත මැටීරියල්ස් අවසන් වීමට ආසන්නයි: ${names}`
+        waText: `⚠️ *RADS අඩු තොග:* පහත මැටීරියල්ස් අවසන් වීමට ආසන්නයි: ${names}`
       });
     }
 
@@ -935,7 +936,7 @@
           s.bills=[]; s.chits=[]; s.jobs=[]; s.brandingJobs=[]; s.plateOrders=[]; s.extraWorks=[]; s.printQueue=[];
           s.bankTransfers=[]; s.pettyAdvances=[]; s.teaTransfers=[]; s.shiftTransfers=[]; s.leaveRequests=[];
           s.ledger=[]; s.cheques=[];
-          s.teaPurse=0; s.pendingTeaDeduction=0; s.teaPendingByDate={};
+          resetTeaSetup(s, todayISO());
           s.bbdBalance=1000;
           s.bbdHistory=[{id:'BBD-FRESH-'+Date.now(),date:todayISO(),type:'fresh',amount:1000,person:p.name,reason:'Fresh Start - BBD 1000 ඉතුරු කළා',balanceAfter:1000,by:p.name}];
           s.bbdReminder=null;
@@ -1879,7 +1880,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       await saveCloud(`Used 1 ${st.name} (Remaining: ${newRem})`);
       if (newRem <= 1) {
         playSoundEffect('specialAlert');
-        alert(`⚠️ LOW STOCK ALERT!\n"${st.name}" තව ඉතුරු වී ඇත්තේ ${newRem} ක් පමණි! ඉක්මනින් ඇණවුම් කරන්න.`);
+        alert(`⚠️ අඩු තොග!\n"${st.name}" තව ඉතුරු වී ඇත්තේ ${newRem} ක් පමණි! ඉක්මනින් ඇණවුම් කරන්න.`);
       }
     }
     render();
@@ -2287,7 +2288,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'printqueue', icon: '🖨️', label: 'Print Queue', badge: pendingPrintsCount, allow: true },
       { id: 'quotation', icon: '📄', label: 'Quotation', allow: !designerMode },
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
-      { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
+      { id: 'stock', icon: '📦', label: 'Our Stock', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
       { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
@@ -2581,7 +2582,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             { id: 'jobs', t: `🛠️ Jobs (${cloudData.jobs.length})`, d: 'Bill Link & Bank Transfers', c: 'bg-indigo-700' },
             { id: 'quotation', t: '📄 Quotation PDF', d: '1-Click Brand Letterhead PDF', c: 'bg-slate-800' },
             { id: 'tea', t: '☕ Tea Money & Leaves', d: `Purse: Rs.${cloudData.teaPurse}`, c: 'bg-amber-700' },
-            { id: 'stock', t: '📦 Smart Stock', d: '1-Roll Left Low Stock Alert', c: 'bg-purple-700' },
+            { id: 'stock', t: '📦 Our Stock', d: 'තොග, භාවිතය, ඉතිරිය බලන්න', c: 'bg-purple-700' },
             { id: 'rates', t: '📐 Editable Rate Card', d: 'Edit Prices & Add New Items', c: 'bg-cyan-800' }
           ].map(b => `
             <div onclick="setPage('${b.id}')" class="${b.c} text-white rounded-2xl p-4 shadow cursor-pointer hover:opacity-95 transition">
@@ -3495,8 +3496,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
       <div class="max-w-5xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4">
         <button type="button" class="rads-cash-primary mb-3" onclick="setPage('ground-flow-stock')">Ground Flow Stock</button>
         <label class="block mb-3">Search Material<input id="rads-stock-search" type="search" class="ml-2 border rounded p-2" placeholder="Material or category" value="${txt(ui.stockSearch)}"></label>
-        ${window.radsStockAlertBannerHTML()}${(window.radsStockAlertPing(),'')}<h2 class="font-black text-base mb-1">📦 WAREHOUSE STOCK (Manual Mark Only — 1-Roll Low Stock Alert)</h2>
-        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස Alert එකක් එයි.</p>
+        ${window.radsStockAlertBannerHTML()}${(window.radsStockAlertPing(),'')}<h2 class="font-black text-base mb-1">📦 OUR STOCK (Manual Mark Only)</h2>
+        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස අඩු තොග දැනුම්දීමක් එයි.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
             <thead class="bg-gray-100 font-black"><tr><th class="p-2">Category</th><th class="p-2">Material</th><th class="p-2">Added</th><th class="p-2">Used</th><th class="p-2">Remaining</th><th class="p-2">අවම ගණන</th><th class="p-2">Company</th>${window.radsCanSeeJobMoney()?'<th class="p-2">Payment</th><th class="p-2">මිලට ගත්තේ</th>':''}<th class="p-2">Actions</th></tr></thead>
@@ -5009,7 +5010,7 @@ function renderAppGuide() {
     ['🖨️ Print Queue','Job එකට File + විස්තර දාලා Printing Room එකට යවන්න. Printing Room එකෙන් Printed කරපු ගමන් Sound + Notification එනවා. Pending Print කීයක් තියෙනවද කියලා උඩින් Badge එකෙන් පේනවා.'],
     ['📄 Quotation','Customer ට මිල කියන්න Quotation හදන්න. Items, Size, Rate දාලා PDF ගන්න. Quotation එකෙන්ම Bill එකට යන්නත් පුළුවන්.'],
     ['☕ Tea & Leaves','Tea එකේදි Staff ගේ පැමිණීම + Tea මුදල් වෙන් කිරීම දාන්න. Leave Roster එකේ දිනය, වර්ගය, හේතුව දාලා Leave ඉල්ලන්න. Family Approve කරාම විතරක් Leave එක Confirm වෙනවා.'],
-    ['📦 Stock Alert + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 Stock Low Notification + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
+    ['📦 Our Stock + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 අඩු තොග දැනුම්දීම + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
     ['🚗 Sticker & Fixing (Bookings)','වාහන Sticker, Fixing වැඩ වල Bookings දාන්න. දිනය, වාහන අංකය, Customer, වැඩේ දාන්න.'],
     ['📐 Rate Card','සේවා මිල බලන්න. 10 sqft වලට අඩු / වැඩි Rate 2ක් තියෙනවා. Family විතරක් Rate වෙනස් කරන්න පුළුවන්.'],
     ['⏳ Pending Bills + ණය Reminder','Pending Bills වලින් Balance තියෙන Bill එකේ Collect ඔබලා මුදල් ගන්න - Cash / Bank තෝරන්න. ණය තියෙන Customer කෙනෙක්ට WhatsApp එකෙන් Reminder යවන්න පුළුවන් - Reports එකෙන්.'],
@@ -5364,13 +5365,13 @@ function yardBalance(quantity,change,direction){
   return balance;
 }
 const yardLow=state=>(state.yardStock||[]).filter(item=>item.quantity<=item.lowAt);
-// ---- SHARED: Stock Alert (Our + Ground + Yard) / Ledger (හර/බැර) / Cheque Register ----
+// ---- SHARED: Our Stock Low (Our + Ground + Yard) / Ledger (හර/බැර) / Cheque Register ----
 window.radsCanSeeJobMoney = () => { const u=ui.user||{}; const role=String(u.role||u.job||'').toLowerCase(); const name=String(u.name||'').toLowerCase(); return (typeof isBossOrFamily==='function' && isBossOrFamily(u)) || role.includes('director') || role.includes('management') || role.includes('account') || name.includes('account'); };
 window.radsCanSeeStockAlert = () => { const u=ui.user||{}; const role=String(u.role||u.job||'').toLowerCase(); const name=String(u.name||'').toLowerCase(); return (typeof isBossOrFamily==='function' && isBossOrFamily(u)) || role.includes('director') || role.includes('management') || role.includes('account') || role.includes('cashier') || name.includes('account'); };
 window.radsNowTime = () => { try{ return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Colombo'}); }catch(e){ return '09:00'; } };
 window.radsStockLowAll = () => { const st=cloudData||{}; const our=(st.stock||[]).filter(x=>!x.archived).map(x=>({kind:'Our Stock',name:x.name,rem:Number(x.bought||0)-Number(x.used||0),min:(x.minQty==null||x.minQty==='')?1:Number(x.minQty),unit:x.unit||'Each'})).filter(x=>x.rem<=x.min); const ground=(typeof groundStockRows==='function'?groundStockRows(st):[]).map(x=>({kind:'Ground Stock',name:x.name,rem:Number(x.quantity||0),min:(x.lowAt==null?null:Number(x.lowAt)),unit:'ft'})).filter(x=>x.min!=null && x.rem<=x.min); const yard=(st.yardStock||[]).map(x=>({kind:'Yard Stock',name:x.name+(x.code?' · '+x.code:''),rem:Number(x.quantity||0),min:Number(x.lowAt||0),unit:x.unit||''})).filter(x=>x.rem<=x.min); return {our,ground,yard,all:[...our,...ground,...yard]}; };
-window.radsStockAlertBannerHTML = () => { if(!window.radsCanSeeStockAlert()) return ''; const low=window.radsStockLowAll(); if(!low.all.length) return ''; return `<div class="bg-[#E31E24] text-white rounded-2xl p-4 space-y-1"><h3 class="font-black text-base">🚨 STOCK ALERT - අඩු තොග ${low.all.length}ක් තියෙනවා! (Our ${low.our.length} · Ground ${low.ground.length} · Yard ${low.yard.length})</h3><p class="text-xs">Cashier / Management / Account / Director - අවම ගණනට අඩු වුණු අමුද්‍රව්‍ය ටික. වහාම Order කරන්න / ගෙන්නන්න.</p>${low.all.map(x=>`<div class="text-xs bg-white/15 rounded px-2 py-1 flex justify-between gap-2"><span><b>${txt(x.kind)}</b> - ${txt(x.name)}</span><span>ඉතිරි <b>${yardNumber(x.rem)} ${txt(x.unit)}</b> • අවම <b>${yardNumber(x.min)}</b></span></div>`).join('')}<button type="button" onclick="radsEnableNotifications()" class="mt-1 bg-white text-red-700 px-3 py-1 rounded font-black text-xs">🔔 Chrome Notification ON කරන්න</button></div>`; };
-window.radsStockAlertPing = () => { try{ if(!window.radsCanSeeStockAlert() || !('Notification' in window) || Notification.permission!=='granted') return; const low=window.radsStockLowAll(); if(!low.all.length) return; const key='rads-stock-alert-'+getColomboDate()+'-'+low.all.length; if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,'1'); window.radsNotify('🚨 STOCK ALERT - අඩු තොග '+low.all.length, low.all.map(x=>x.kind+': '+x.name+' (ඉතිරි '+x.rem+')').join(' • ')); }catch(e){} };
+window.radsStockAlertBannerHTML = () => { if(!window.radsCanSeeStockAlert()) return ''; const low=window.radsStockLowAll(); if(!low.all.length) return ''; return `<div class="bg-[#E31E24] text-white rounded-2xl p-4 space-y-1"><h3 class="font-black text-base">🚨 අඩු තොග - Our Stock ${low.all.length}ක් තියෙනවා! (Our ${low.our.length} · Ground ${low.ground.length} · Yard ${low.yard.length})</h3><p class="text-xs">Cashier / Management / Account / Director - අවම ගණනට අඩු වුණු අමුද්‍රව්‍ය ටික. වහාම Order කරන්න / ගෙන්නන්න.</p>${low.all.map(x=>`<div class="text-xs bg-white/15 rounded px-2 py-1 flex justify-between gap-2"><span><b>${txt(x.kind)}</b> - ${txt(x.name)}</span><span>ඉතිරි <b>${yardNumber(x.rem)} ${txt(x.unit)}</b> • අවම <b>${yardNumber(x.min)}</b></span></div>`).join('')}<button type="button" onclick="radsEnableNotifications()" class="mt-1 bg-white text-red-700 px-3 py-1 rounded font-black text-xs">🔔 Chrome Notification ON කරන්න</button></div>`; };
+window.radsStockAlertPing = () => { try{ if(!window.radsCanSeeStockAlert() || !('Notification' in window) || Notification.permission!=='granted') return; const low=window.radsStockLowAll(); if(!low.all.length) return; const key='rads-stock-alert-'+getColomboDate()+'-'+low.all.length; if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,'1'); window.radsNotify('🚨 අඩු තොග - Our Stock '+low.all.length, low.all.map(x=>x.kind+': '+x.name+' (ඉතිරි '+x.rem+')').join(' • ')); }catch(e){} };
 window.radsPushLedger = (state,entry) => { (state.ledger||=[]).unshift(Object.assign({id:'LED-'+Date.now()+'-'+Math.floor(Math.random()*1000),date:todayISO(),time:window.radsNowTime()},entry)); };
 window.radsPushCheque = (state,entry) => { (state.cheques||=[]).unshift(Object.assign({id:'CHQ-'+Date.now()+'-'+Math.floor(Math.random()*1000),date:todayISO(),status:'Pending'},entry)); };
 window.radsLedgerHTML = (kind) => { if(!window.radsCanSeeJobMoney()) return ''; const entries=(cloudData.ledger||[]).filter(e=>!kind||e.stockKind===kind); const payable=['Our','Ground','Yard'].reduce((sum,k)=>{ const arr=k==='Our'?(cloudData.stock||[]):k==='Ground'?(cloudData.groundFlowStock||[]):(cloudData.yardStock||[]); return sum+arr.reduce((a,i)=>a+Number(i.balanceDue||0),0); },0); return `<div class="bg-white rounded-xl border-2 border-slate-500 p-4"><h3 class="font-black">📒 හර / බැර ලේජරය - ණය ගෙවීම් (Double Entry)</h3><p class="text-xs text-gray-600 mt-1">ආයතනයේ ණය මුදල් ආදයම් වලින් ගෙවන හැම ගෙවීමක්ම මෙතන හර/බැර විදියට සටහන් වෙනවා. <b>දැනට ගෙවන්න ඉතිරි මුළු ණය: Rs.${payable.toLocaleString()}</b></p>${entries.slice(0,30).map(e=>`<div class="border-t py-2 text-xs"><div class="flex justify-between gap-2"><b>${txt(e.stockKind||'')} - ${txt(e.itemName||'')}</b><span class="font-bold">Rs.${Number(e.amount||0).toLocaleString()}</span></div><div class="text-gray-600">${txt(e.date||'')} ${txt(e.time||'')} • <b>හර (Debit):</b> ${txt(e.debitAccount||'')} ${e.creditAccount2?`• <b>බැර (Credit 2):</b> ${txt(e.creditAccount2)} Rs.${Number(e.amount2||0).toLocaleString()}`:''} • <b>බැර (Credit):</b> ${txt(e.creditAccount||'')} ${e.method?`• ${txt(e.method)}`:''} ${e.ref?`• Ref: ${txt(e.ref)}`:''}</div><div class="text-gray-500">${txt(e.note||'')} • සටහන් කළේ ${txt(e.by||'')}</div></div>`).join('')||'<p class="mt-2 text-sm">ලේජර් සටහන් තවම නෑ.</p>'}</div>`; };
