@@ -2336,7 +2336,12 @@ window.withdrawMyTeaMoney = async (staffId) => {
               </div>
             </div>
 
-            <div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
+            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
+                <label class="text-xs font-black">💰 මේ Bill එකේ සල්ලි යන Cashier එක:</label>
+                <select id="bill_cashier" onchange="ui.draftBill.floor=this.value; ui.selectedCashierFloor=this.value; render();" class="border rounded-lg px-2 py-1.5 text-xs font-black bg-white">${cashierOptions(normalizeFloor(d.floor||ui.selectedCashierFloor))}</select>
+                <span class="text-[10px] text-gray-600">Item එකෙන් එකට වෙනස් Cashier එකක් ඕනේ නම්, Item එක ළඟ Cashier Dropdown එකෙන් මාරු කරන්න.</span>
+              </div>
+              <div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
 
             <datalist id="rate_items_list">
               ${cloudData.rates.map(r => `<option value="${r.name}">${r.isSqft ? `10-: Rs.${r.u10m ?? 0} | 10+: Rs.${r.u10p ?? 0}` : `Rs.${r.u10m ?? 0}`}</option>`).join('')}
@@ -5329,6 +5334,9 @@ render = function(){
           if(!Object.hasOwn(cashierFloors(),counter))return;
           // FIX (V7): viewing another counter's balance must NEVER change the Bill being made.
           ui.selectedCashierFloor=counter;
+          // Bill එකක් හදමින් නැත්තන් (Fresh Draft) අලුත් Bill එක අලුත් Cashier ටම යන්න Draft එකත් මාරු කරනවා.
+          const dd=ui.draftBill;
+          if(dd && !dd.reasonOnly && !String(dd.customer||'').trim() && !String(dd.custPhone||'').trim() && !Number(dd.advance||0) && !Number(dd.serviceCharge||0) && !(dd.items||[]).some(i=>String(i.baseName||i.name||'').trim())) dd.floor=counter;
           render();
         };
       });
