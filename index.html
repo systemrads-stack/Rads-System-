@@ -215,7 +215,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, doc, setDoc, getDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, setDoc, getDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
   apiKey: "AIzaSyDdtz184sCq307GqK_8JSdwT-COvfeyN-o",
@@ -228,7 +228,7 @@
 };
 
   const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
+  const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({}) }) });
   // V27 AUTO-MIGRATE: පරණ Sharing Project එකෙන් Data ටික තනියම අරගෙන අලුත් එකට දාන්න
   const oldSharingConfig = { apiKey: "AIzaSyBKvn1xcoyR8DhCIXUG5HWOOw0_7CD_41c", authDomain: "rads-sharing.firebaseapp.com", projectId: "rads-sharing", storageBucket: "rads-sharing.firebasestorage.app", messagingSenderId: "18912563903", appId: "1:18912563903:web:5b99cd20f9d6dff43a2c0a", measurementId: "G-01X7TRJTRX" };
   let oldDb = null;
@@ -584,21 +584,18 @@
     const today = forDate || getColomboDate();
     const res = { Ground: 0, Upper: 0, Counter3: 0, Total: 0, todayCashIncome: 0, todayBankIncome: 0, todayExpenses: 0, todayTeaDeducted: 0 };
 
-    cloudData.bills.filter(b => b.date === today && b.status !== 'Pending').forEach(b => {
-      const cashAmt = Number(b.advance || 0);
-      const bankAmt = Number(b.bankPaid || 0);
-      if (b.payMethod === 'Bank Transfer' && bankAmt === 0) {
-        res.todayBankIncome += cashAmt;
-      } else {
-        res.todayCashIncome += cashAmt;
-        res.todayBankIncome += bankAmt;
-        // V17 SPLIT + V18 Without Item: Without Item නම් reasonFloor එකට, නැත්තන් Item එකේ Cashier එකට
-        if(b.reasonOnly){ const rf=normalizeFloor(b.reasonFloor||b.floor); if(res[rf]!==undefined) res[rf]+=cashAmt; else res.Ground+=cashAmt; }
-        else { const items=(b.items||[]); const itemTotals=items.map(it=>Number(it.price||0)*Number(it.qty||1)); const sumTot=itemTotals.reduce((a,c)=>a+c,0);
-        if(items.length && sumTot>0){ items.forEach((it,i)=>{ const f=normalizeFloor(it.floor||it.section||b.floor); const share=cashAmt*(itemTotals[i]/sumTot); if(res[f]!==undefined) res[f]+=share; else res.Ground+=share; }); }
-        else { const f = normalizeFloor(b.floor); if (res[f] !== undefined) res[f] += cashAmt; else res.Ground += cashAmt; } }
-      }
-    });
+    // FIX: සල්ලි යන්නේ Payment එක ගත්ත Cashier ට - Payment එකේ දිනය + Floor එකෙන්.
+     // Bill කැපුවම Item Floor වලින්, Collect කළාම Collect කරපු Cashier ට. ඊයේ Bill එකක් අද Collect කළොත් අද Balance එකටම එනවා.
+     paymentRows(cloudData).filter(p => p.date === today).forEach(p => {
+       const amt = Number(p.amount || 0);
+       if (p.method === 'Cash') {
+         res.todayCashIncome += amt;
+         const f = normalizeFloor(p.floor || 'Ground');
+         if (res[f] !== undefined) res[f] += amt; else res.Ground += amt;
+       } else {
+         res.todayBankIncome += amt;
+       }
+     });
 
     (cloudData.bankTransfers || []).filter(bt => bt.date === today).forEach(bt => {
       res.todayBankIncome += Number(bt.amount || 0);
@@ -3724,7 +3721,7 @@ async function commitUpdate(action, apply) {
     const code=String(err.code||'').replace(/^firestore\//,'');
     if(code==='permission-denied')throw Error('Firestore Rules වලින් දත්ත save කිරීමට අවසර දී නැහැ. Admin වෙත දැනුම් දෙන්න.');
     if(code==='unauthenticated')throw Error('Firebase login එක නැවත පරීක්ෂා කරන්න.');
-    if(['unavailable','deadline-exceeded','cancelled'].includes(code)||/offline/i.test(err.message||''))throw Error('Firestore සම්බන්ධ වුණේ නැහැ. Internet සම්බන්ධ වූ පසු මේ තහවුරු කිරීමෙන්ම නැවත Save කරන්න.');
+    if(['unavailable','deadline-exceeded','cancelled'].includes(code)||/offline/i.test(err.message||''))throw Error('🔴 OFFLINE - Save වුණේ නෑ! Tab එක වහන්න එපා! Internet ආපු ගමන් (උඩ රතු Banner එක නැති වුණාම) මේ තහවුරු කිරීමෙන්ම නැවත Save ඔබන්න.');
     if(code==='aborted')throw Error('එකවර වෙනත් වෙනසක් save වුණා. මේ තහවුරු කිරීමෙන්ම නැවත Save කරන්න.');
     throw err;
   } finally {busyCounter = false;}
@@ -3939,7 +3936,7 @@ window.saveNewBill = (printAfter=false) => {
 review.addEventListener('cancel',e=>{if(busyCounter)e.preventDefault();});
 function showSavedReceipt(b) {
   savedReceipt=b;
-  review.innerHTML=`<h2>${txt(b.id)}</h2><div style="background:#2563eb;color:#fff;font-weight:900;padding:10px 12px;border-radius:10px;font-size:16px">💰 අවසානෙට සල්ලි ගියේ: ${txt(cashierFloors()[b.floor]||b.floor)} ට${b.payMethod==='Bank Transfer'?' · 🏦 Bank Transfer — Cashier එකට එකතු වුණේ නැහැ':''}</div><div class="rads-actions">
+  review.innerHTML=`<h2>${txt(b.id)}</h2><div style="background:#2563eb;color:#fff;font-weight:900;padding:10px 12px;border-radius:10px;font-size:16px">💰 අවසානෙට සල්ලි ගියේ: ${(()=>{ const pays=(b.payments||[]).filter(p=>p.method==='Cash'&&Number(p.amount)>0); if(!pays.length) return txt(cashierFloors()[b.floor]||b.floor)+' ට'; const by={}; pays.forEach(p=>{ const f=normalizeFloor(p.floor||b.floor); by[f]=(by[f]||0)+Number(p.amount); }); return Object.entries(by).map(([f,a])=>txt(cashierFloors()[f]||f)+' ට Rs. '+Number(a).toLocaleString()).join(' + '); })()}${b.payMethod==='Bank Transfer'?' · 🏦 Bank Transfer — Cashier එකට එකතු වුණේ නැහැ':''}</div><div class="rads-actions">
   ${b.status!=='Void'&&b.balance>0?`<button type="button" data-quick-collect>ඉතිරි මුදල ගන්න · Rs. ${currency(b.balance)}</button>`:''}
   <button type="button" data-quick-history>Customer History</button></div>${printableBill(b)}<div class="rads-actions"><button data-print>මුද්‍රණය</button>${clientPhone(b.custPhone)?'<button data-wa>WhatsApp</button>':''}<button data-close>වසන්න</button></div>`;
   review.querySelector('[data-quick-history]').onclick=()=>showCashierHistory(b);
@@ -5505,7 +5502,7 @@ window.render = render;
  document.getElementById("radsCopyLink").addEventListener("click",async ()=>{ try{ await navigator.clipboard.writeText(appUrl.href); status.textContent="Link copied. Paste it into Safari."; }catch{ status.textContent="RADS link: "+appUrl.href; } });
  android.addEventListener("click",async ()=>{ select("android"); if(isInstalled()){ status.textContent="RADS is already installed."; return; } if(!promptEvent){ status.textContent="Install Prompt එක Chrome එකෙන් ආවේ නෑ - පහළ තියෙන Android Steps ටිකෙන් Install කරන්න."; return; } const ev=promptEvent; promptEvent=null; try{ await ev.prompt(); const ch=await ev.userChoice; if(ch.outcome==="accepted") dialog.close(); else status.textContent="Install from Chrome’s ⋮ menu when you’re ready."; }catch{ status.textContent="Open Chrome’s ⋮ menu and choose Install app or Add to Home screen."; } });
  window.addEventListener("appinstalled",()=>{ installed=true; promptEvent=null; if(dialog.open) dialog.close(); });
- if("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(()=>{}); }
+ function radsUpdateOnlineStatus(){ const off=!navigator.onLine; let b=document.getElementById('rads-offline-banner'); if(off&&!b){ b=document.createElement('div'); b.id='rads-offline-banner'; b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9999;background:#DC2626;color:#fff;text-align:center;font-weight:900;padding:8px 6px;font-size:14px'; b.textContent='🔴 OFFLINE - Internet නෑ! Save වෙන්නේ නෑ. Tab එක වහන්න එපා - Net ආපු ගමන් ආයෙ Save ඔබන්න.'; document.body.prepend(b); } else if(!off&&b){ b.remove(); } } window.addEventListener('online',radsUpdateOnlineStatus); window.addEventListener('offline',radsUpdateOnlineStatus); radsUpdateOnlineStatus(); if("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(()=>{}); }
 })();
 </script>
 
