@@ -172,7 +172,7 @@
 
 
 /* FIX: Reason-Only box + selected cashier styles (were lost in duplicated file) */
-.rads-reason-only-box{margin-top:4px;padding:6px 8px;border:2px dashed #2563eb;border-radius:8px;background:#eff6ff}
+.rads-reason-only-box{margin-top:10px;padding:12px;border:2px dashed #2563eb;border-radius:12px;background:#eff6ff}
 .rads-counter-selected{background:#2563eb!important;color:#fff!important;border:3px solid #1e40af!important;box-shadow:0 0 0 4px #bfdbfe,0 8px 20px rgba(37,99,235,.45)!important;transform:scale(1.03);}
 .rads-counter-selected strong{color:#fff!important}
 .rads-selected-badge{display:inline-block;background:#fff;color:#1d4ed8;font-weight:900;font-size:10px;padding:2px 8px;border-radius:999px;margin-bottom:4px}
@@ -487,7 +487,6 @@
       cloudData = { ...cloudData, ...incoming }; ensureFlexStock(cloudData); window.cloudData = cloudData;
       applyChamodiPatch(cloudData); // <-- patched Chamodi -> Cashire B
       if (!Array.isArray(cloudData.rates)) cloudData.rates = RATE_CARD_ITEMS;
-      for(const _tp of (cloudData.staff||[])){ const _e=Math.max(0,Number(_tp.teaEarned||0)); _tp.teaEarned=_e; _tp.teaTaken=Math.max(0,Math.min(Number(_tp.teaTaken||0),_e)); }
       ui.lastPrintCount = (cloudData.printQueue || []).length;
       ui.lastPendingPrints = (cloudData.printQueue || []).filter(p => p.status === 'Pending Print').length;
       ui.lastDonePrints = (cloudData.printQueue || []).filter(p => p.status === 'Printed').length;
@@ -720,18 +719,15 @@
     }
 
     const lowStock = cloudData.stock.filter(s => !s.archived && (s.bought - s.used) <= 1);
-     const profitJob = radsClearedProfit(cloudData.jobs, 'job');
-     const profitBrand = radsClearedProfit(cloudData.brandingJobs, 'brand');
-     const profitAll = {n: profitJob.n+profitBrand.n, inc: profitJob.inc+profitBrand.inc, exp: profitJob.exp+profitBrand.exp, profit: profitJob.profit+profitBrand.profit};
     if (lowStock.length > 0) {
       const names = lowStock.map(s => `${s.name} (ඉතුරු: ${s.bought - s.used})`).join(', ');
       alerts.push({
         key: 'stock_low_persistent',
         type: 'stock',
         noDismiss: true,
-        title: `⚠️ අඩු තොග (${lowStock.length} Items — රෝල් 1ක් හෝ ඊට අඩුයි!)`,
+        title: `⚠️ LOW STOCK ALERT (${lowStock.length} Items — රෝල් 1ක් හෝ ඊට අඩුයි!)`,
         msg: names,
-        waText: `⚠️ *RADS අඩු තොග:* පහත මැටීරියල්ස් අවසන් වීමට ආසන්නයි: ${names}`
+        waText: `⚠️ *RADS LOW STOCK ALERT:* පහත මැටීරියල්ස් අවසන් වීමට ආසන්නයි: ${names}`
       });
     }
 
@@ -915,262 +911,7 @@
     recalcBillLive();
   };
 
-  window.radsBillItemCode = (idx, code) => {
-      const val=(code||'').trim();
-      if(!val) return;
-      const extra=(cloudData.extraItems||[]).find(x=>String(x.code||'').toLowerCase()===val.toLowerCase()||val.toLowerCase().startsWith(String(x.code||'').toLowerCase()+' -'));
-      if(extra){ onBillItemSelect(idx, extra.code, 'draftBill'); return; }
-      const rate=(cloudData.rates||[]).find(r=>r.name.toLowerCase()===val.toLowerCase());
-      if(rate){ onBillItemSelect(idx, rate.name, 'draftBill'); return; }
-      alert('Code එක හමු වුණේ නැහැ ('+val+'). අමතර Items (📦) එකේ Code එක Check කරන්න - Code එක එතන Add කරලා තියෙන්න ඕනේ.');
-    };
-    window.radsFreshStart = async () => {
-      if(!isBossOrFamily(ui.user)) return alert('Fresh Start කරන්න පුළුවන් Boss / Family ට විතරයි.');
-      const ok1=confirm('🔄 FRESH START - ඔක්කොම අලුතෙන් පටන් ගන්නවා\n\nමකන ටික:\n• පරණ Bills, Chits, Jobs, Branding Jobs, Plate Orders\n• වියදම් (Extra Works), Tea Transfers, Bank Transfers\n• Petty Cash (Petty Advances), Shift Transfers, Leave Requests\n• හර/බැර ලේජරය, Cheque ලේජරය (ණය ඔක්කොම 0 වෙනවා)\n• BBD History\n\n0 වෙන ටික:\n• Tea Money - හැමෝගෙම Earned 0, Taken 0\n• Staff Advance 0, Leaves 0\n• Stock ණය (Our / Ground / Yard) ඔක්කොම 0\n• Totals ඔක්කොම 0, ආදායම් අද ඉදන් අලුතෙන් හැදෙනවා\n\nතියෙන ටික (මකන්නේ නෑ):\n• Rate Card (Rates) - එහෙමම\n• වැඩ කරන අය (Staff නම් / Role / Password)\n• Customers (Clients), Bookings (ඉදිරි වැඩ)\n• Stock තොග (ප්‍රමාණ - තියෙන බඩු)\n• BBD Rs. 1000 ඉතුරුයි\n\n⚠️ මේක ආපහු ගන්න බෑ! Continue කරන්නද?');
-      if(!ok1) return;
-      const typed=prompt('තහවුරු කරන්න FRESH කියලා Type කරන්න (Capital අකුරෙන්):','');
-      if((typed||'').trim()!=='FRESH') return alert('FRESH කියලා Type කළේ නැහැ - Fresh Start එක නවැත්තුවා.');
-      try{
-        await commitUpdate('Fresh Start - අලුතෙන් පටන් ගන්නවා',(s,p)=>{
-          if(!isBossOrFamily(p)) throw Error('Fresh Start කරන්න පුළුවන් Boss / Family ට විතරයි.');
-          s.bills=[]; s.chits=[]; s.jobs=[]; s.brandingJobs=[]; s.plateOrders=[]; s.extraWorks=[]; s.printQueue=[];
-          s.bankTransfers=[]; s.pettyAdvances=[]; s.teaTransfers=[]; s.shiftTransfers=[]; s.leaveRequests=[];
-          s.ledger=[]; s.cheques=[];
-          resetTeaSetup(s, todayISO());
-          s.bbdBalance=1000;
-          s.bbdHistory=[{id:'BBD-FRESH-'+Date.now(),date:todayISO(),type:'fresh',amount:1000,person:p.name,reason:'Fresh Start - BBD 1000 ඉතුරු කළා',balanceAfter:1000,by:p.name}];
-          s.bbdReminder=null;
-          s.sixMonthSummary={halfYearIncome:0,halfYearExpenses:0,lastResetDate:todayISO()};
-          s.startDate=todayISO();
-          (s.staff||[]).forEach(x=>{ x.advance=0; x.teaEarned=0; x.teaTaken=0; x.leaves=0; x.presentToday=false; delete x.lastMarkedDate; });
-          const clearMoney=(arr)=>{ (arr||[]).forEach(it=>{ const tot=Number(it.totalAmount||0); it.balanceDue=0; it.paidAmount=tot; it.advanceAmount=tot; it.payStatus=tot>0?'Settled':'Full'; }); };
-          clearMoney(s.stock); clearMoney(s.groundFlowStock); clearMoney(s.yardStock);
-        });
-        alert('✅ Fresh Start ඉවරයි!\n\n• පරණ Bills / වියදම් / ණය ඔක්කොම මැකුවා\n• Tea Money 0, Totals 0\n• Rates, Staff, Stock තොග තියෙනවා\n• BBD Rs. 1000 ඉතුරුයි\n\nඅද ඉදන් ආදායම් අලුතෙන් හැදෙනවා.');
-        render();
-      }catch(e){ alert('❌ Fresh Start වුණේ නෑ: '+e.message); }
-    };
-    // ============ Constructors & Management - Advance / Payment වෙලාව එක්ක ============
-    window.radsPeopleList = (kind) => kind==='management' ? (cloudData.management||[]) : (cloudData.constructors||[]);
-    window.radsPeopleOpen = (kind, focusName) => {
-      const isMgmt = kind==='management';
-      const list = window.radsPeopleList(kind);
-      const title = isMgmt ? '👔 Management' : '👷 Constructors';
-      const sumTx = (p,k) => (p.tx||[]).filter(x=>x.kind===k).reduce((s,x)=>s+Number(x.amount||0),0);
-      const card = (p) => {
-        const adv=sumTx(p,'advance'), pay=sumTx(p,'payment'), bal=adv-pay;
-        const jobs = !isMgmt ? (cloudData.jobs||[]).filter(j=>!j.deletedAt && j.constructor===p.name) : [];
-        const gaveJobs = isMgmt ? (cloudData.jobs||[]).filter(j=>!j.deletedAt && (j.giver===p.name)) : [];
-        const staffRec = isMgmt ? (cloudData.staff||[]).find(s=>s.name===p.name) : null;
-        const brandJobs = isMgmt ? [] : (cloudData.brandingJobs||[]).filter(j=>j.constructor===p.name);
-        return `<details ${focusName===p.name?'open':''} class="border rounded-xl p-2 ${focusName===p.name?'ring-2 ring-amber-400':''}">
-          <summary class="cursor-pointer font-bold text-sm flex flex-wrap justify-between gap-2">
-            <span>${txt(p.name)}${p.phone?` • ${txt(p.phone)}`:''}</span>
-            <span class="text-xs">Advance Rs.${adv.toLocaleString()} • Payment Rs.${pay.toLocaleString()} • <span class="${bal<0?'text-red-600':'text-emerald-700'}">Balance Rs.${bal.toLocaleString()}</span></span>
-          </summary>
-          <div class="mt-2 space-y-2">
-            ${staffRec?`<p class="text-xs bg-violet-50 border border-violet-200 rounded px-2 py-1">👤 Staff එකේ ඉන්නවා: <b>${txt(staffRec.name)}</b> • Role: ${txt(staffRec.role||'')} • Phone: ${txt(staffRec.tel||staffRec.phone||'-')}</p>`:''}
-            ${jobs.length?`<div class="text-xs"><b>🔗 මේ Constructor ගේ Jobs (${jobs.length}):</b> ${jobs.map(j=>`<span class="inline-block bg-cyan-50 border border-cyan-200 rounded px-1.5 py-0.5 mr-1 mb-1">#${txt(j.id)} ${txt(j.name)} - Rs.${Number(j.invTotal||j.amount||0).toLocaleString()}</span>`).join('')}</div>`:(!isMgmt?`<p class="text-xs text-gray-500">මේ Constructor ට තාම Job එකක් Link වෙලා නෑ.</p>`:'')}
-            ${brandJobs.length?`<div class="text-xs"><b>🔗 Branding Jobs (${brandJobs.length}):</b> ${brandJobs.map(j=>`<span class="inline-block bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mr-1 mb-1">${txt(j.jobNo||j.id)} ${txt(j.customer||'')} - Rs.${Number(j.invoiceTotal||0).toLocaleString()}</span>`).join('')}</div>`:''}
-            ${gaveJobs.length?`<div class="text-xs"><b>🔗 මේ Management දුන්න Jobs (${gaveJobs.length}):</b> ${gaveJobs.map(j=>`<span class="inline-block bg-violet-50 border border-violet-200 rounded px-1.5 py-0.5 mr-1 mb-1">#${txt(j.id)} ${txt(j.name)}</span>`).join('')}</div>`:''}
-            <div class="space-y-1">
-              <p class="text-xs font-black">📜 Advance / Payment History (වෙලාව එක්ක)</p>
-              ${(p.tx||[]).length?(p.tx||[]).map(x=>`<div class="flex justify-between gap-2 text-xs border-t py-1"><span>${txt(x.date||'')} • ${txt(x.time||'')} • ${x.kind==='advance'?'⬆️ Advance':'⬇️ Payment'} • ${txt(x.note||'')} • <span class="text-gray-500">by ${txt(x.by||'')}</span></span><span class="font-bold whitespace-nowrap">Rs.${Number(x.amount||0).toLocaleString()} <button type="button" onclick="radsPeopleTxDel('${kind}','${p.id}','${x.id}')" class="text-red-600 font-black ml-1">🗑️</button></span></div>`).join(''):`<p class="text-xs text-gray-500">තවම Advance / Payment නෑ.</p>`}
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="radsPeopleTx('${kind}','${p.id}','advance')" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">+ Advance දාන්න</button>
-              <button type="button" onclick="radsPeopleTx('${kind}','${p.id}','payment')" class="bg-blue-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">+ Payment දාන්න</button>
-              <button type="button" onclick="radsPeopleDel('${kind}','${p.id}')" class="bg-red-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">🗑️ ${isMgmt?'Management අයින් කරන්න':'Constructor අයින් කරන්න'}</button>
-            </div>
-          </div>
-        </details>`;
-      };
-      review.innerHTML=`<h2>${title} - Advance / Payment (වෙලාව එක්ක)</h2>
-        <p class="text-xs text-gray-600 mb-2">${isMgmt?'Management අය Add / අයින් කරන්න. එයාලගෙ නමින් Advance, Payment ඔක්කොම වෙලාව එක්ක මෙතන වැටෙනවා. Staff එකේ Management Role එකේ ඉන්න අයත් මෙතනට Link වෙනවා.':'Constructors Add / අයින් කරන්න. එයාලගෙ නමින් Advance, Payment ඔක්කොම වෙලාව එක්ක මෙතන වැටෙනවා. Job එකක Constructor කෙනා දැම්මම ඒ Job එකත් එයාගෙ නමට Link වෙනවා.'}</p>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
-          <input id="pp_name_${kind}" type="text" placeholder="${isMgmt?'Management නම':'Constructor නම'}" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
-          <input id="pp_phone_${kind}" type="text" placeholder="Phone / WhatsApp" class="border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
-          <button type="button" onclick="radsPeopleAdd('${kind}')" class="bg-black text-white px-3 py-1.5 rounded-lg text-xs font-black">+ Add කරන්න</button>
-        </div>
-        <div class="space-y-2 max-h-[55vh] overflow-auto">${list.length?list.map(card).join(''):`<p class="text-xs text-gray-500">තවම කවුරුත් නෑ - උඩින් නම දාලා Add කරන්න.</p>`}</div>
-        <div class="rads-actions"><button type="button" data-close>වසන්න</button></div>`;
-      review.querySelector('[data-close]').onclick=()=>review.close();
-      if(!review.open) review.showModal();
-    };
-    window.radsPeopleAdd = async (kind) => {
-      const name=(document.getElementById('pp_name_'+kind)?.value||'').trim();
-      const phone=(document.getElementById('pp_phone_'+kind)?.value||'').trim();
-      if(!name) return alert('නම අනිවාර්යයි.');
-      try{
-        await commitUpdate((kind==='management'?'Management':'Constructor')+' Add',(s,p)=>{
-          const arr = kind==='management' ? (s.management ||= []) : (s.constructors ||= []);
-          if(arr.some(x=>x.name.toLowerCase()===name.toLowerCase())) throw Error('මේ නම දැනටමත් තියෙනවා.');
-          arr.push({id:'PE-'+Date.now()+'-'+Math.floor(Math.random()*1000), name, phone, note:'', tx:[]});
-        });
-        radsPeopleOpen(kind, name);
-      }catch(e){ alert(e.message); }
-    };
-    window.radsPeopleDel = async (kind, id) => {
-      const p = window.radsPeopleList(kind).find(x=>String(x.id)===String(id));
-      if(!p) return;
-      if(!confirm(`${p.name} අයින් කරන්නද? Advance / Payment History එකත් එක්කම මැකෙනවා.`)) return;
-      try{
-        await commitUpdate('Person Delete',(s)=>{
-          const arr = kind==='management' ? (s.management ||= []) : (s.constructors ||= []);
-          const i = arr.findIndex(x=>String(x.id)===String(id));
-          if(i>=0) arr.splice(i,1);
-        });
-        radsPeopleOpen(kind);
-      }catch(e){ alert(e.message); }
-    };
-    window.radsPeopleTx = async (kind, id, txKind) => {
-      const p = window.radsPeopleList(kind).find(x=>String(x.id)===String(id));
-      if(!p) return;
-      const amt = Number(prompt(`${p.name} - ${txKind==='advance'?'Advance':'Payment'} මුදල Rs`, ''));
-      if(!Number.isFinite(amt) || amt<=0) return alert('මුදල හරියට දාන්න.');
-      const note = prompt('Note (වැඩේ / හේතුව - හිස්ව තියන්නත් පුළුවන්)','')||'';
-      try{
-        await commitUpdate('Person '+(txKind==='advance'?'Advance':'Payment'),(s,actor)=>{
-          const arr = kind==='management' ? (s.management ||= []) : (s.constructors ||= []);
-          const x = arr.find(y=>String(y.id)===String(id));
-          if(!x) throw Error('කෙනා හමු වුණේ නැහැ.');
-          (x.tx ||= []).unshift({id:'TX-'+Date.now()+'-'+Math.floor(Math.random()*1000), date:todayISO(), time:window.radsNowTime(), kind:txKind, amount:amt, note, by:actor.name});
-        });
-        radsPeopleOpen(kind, p.name);
-      }catch(e){ alert(e.message); }
-    };
-    window.radsPeopleTxDel = async (kind, personId, txId) => {
-      if(!confirm('මේ Entry එක මකන්නද?')) return;
-      try{
-        await commitUpdate('Person Tx Delete',(s)=>{
-          const arr = kind==='management' ? (s.management ||= []) : (s.constructors ||= []);
-          const x = arr.find(y=>String(y.id)===String(personId));
-          if(x) x.tx=(x.tx||[]).filter(z=>String(z.id)!==String(txId));
-        });
-        const p = window.radsPeopleList(kind).find(x=>String(x.id)===String(personId));
-        radsPeopleOpen(kind, p ? p.name : undefined);
-      }catch(e){ alert(e.message); }
-    };
-    // ============ Rate Calculator - Flex + Laser Cut (Qty, Rounding 50, Materials) ============
-    window.radsCalcFlex = () => {
-      const sel=document.getElementById('rc_flex');
-      const rate=Number(sel?.value||0);
-      const name=sel?.options[sel.selectedIndex]?.text||'';
-      const w=Number(document.getElementById('rc_f_w')?.value||0);
-      const h=Number(document.getElementById('rc_f_h')?.value||0);
-      const size=w*h, total=size*rate;
-      const out=document.getElementById('rc_flex_result');
-      if(out) out.innerHTML=`<b>${txt(name)}</b><br>Size: ${w} x ${h} = ${size} sqft<br>Rate: Rs. ${rate} / sqft<br><b>Total: Rs. ${total.toLocaleString()}</b>`;
-    };
-    window.radsLaserMatChange = () => {
-      const sel=document.getElementById('rc_l_mat');
-      const priceEl=document.getElementById('rc_l_price');
-      if(sel && priceEl && sel.value!=='') priceEl.value=sel.value;
-    };
-    window.radsCalcLaser = () => {
-      const sel=document.getElementById('rc_l_mat');
-      const matName=sel?.options[sel.selectedIndex]?.text||'';
-      const w=Number(document.getElementById('rc_l_w')?.value||0);
-      const h=Number(document.getElementById('rc_l_h')?.value||0);
-      const price=Number(document.getElementById('rc_l_price')?.value||0);
-      const qty=Math.max(1, Math.floor(Number(document.getElementById('rc_l_qty')?.value||1)||1));
-      const cutRate=Number(document.getElementById('rc_l_cut')?.value||0);
-      const timeStr=(document.getElementById('rc_l_time')?.value||'').trim();
-      const parts=timeStr.split(':').map(Number);
-      let mins=0;
-      if(parts.length===3) mins=parts[0]*60+parts[1]+parts[2]/60;
-      else if(parts.length===2) mins=parts[0]+parts[1]/60;
-      else if(parts.length===1) mins=parts[0]||0;
-      const mat=w*h*price;
-      const cut=mins*cutRate;
-      const sub=(mat+cut)*qty;
-      const total=window.radsRound50(sub);
-      const out=document.getElementById('rc_laser_result');
-      if(out) out.innerHTML=`<b>${txt(matName||'Laser Cut')}</b> - Qty: ${qty}<br>Material: ${w}in x ${h}in = ${w*h} sq.in x Rs. ${price} = Rs. ${mat.toLocaleString()}${qty>1?` x ${qty} Qty`:''}<br>Cutting: ${timeStr||'00:00:00'} = ${mins.toFixed(2)} min x Rs. ${cutRate} = Rs. ${cut.toLocaleString()}${qty>1?` x ${qty} Qty`:''}<br>Subtotal: Rs. ${sub.toLocaleString()}<br><b>Rounded Total (0 / 50): Rs. ${total.toLocaleString()}</b><br><span class="text-[11px] text-gray-600">ආසන්නම 50ට වට කළා - අවම Rs. 50. Eg: Gold Plastic 2mm - 24in x 48in + 00:15:37 x 100 = Total</span>`;
-    };
-    window.radsLaserMatAdd = async () => {
-      const name=(document.getElementById('rc_lm_name')?.value||'').trim();
-      const price=Number(document.getElementById('rc_lm_price')?.value||0);
-      if(!name) return alert('Material නම අනිවාර්යයි.');
-      if(!(price>0)) return alert('1in x 1in Price එක දාන්න.');
-      try{
-        await commitUpdate('Laser Material Add',(s)=>{
-          (s.laserMaterials ||= []);
-          if(s.laserMaterials.some(m=>m.name.toLowerCase()===name.toLowerCase())) throw Error('මේ Material එක දැනටමත් තියෙනවා.');
-          s.laserMaterials.push({id:'LM-'+Date.now()+'-'+Math.floor(Math.random()*1000), name, price});
-        });
-        radsRateCalc();
-      }catch(e){ alert(e.message); }
-    };
-    window.radsLaserMatDel = async (id) => {
-      const m=(cloudData.laserMaterials||[]).find(x=>String(x.id)===String(id));
-      if(!m) return;
-      if(!confirm(`${m.name} Material එක අයින් කරන්නද?`)) return;
-      try{
-        await commitUpdate('Laser Material Delete',(s)=>{ s.laserMaterials=(s.laserMaterials||[]).filter(x=>String(x.id)!==String(id)); });
-        radsRateCalc();
-      }catch(e){ alert(e.message); }
-    };
-    window.radsLaserMatEdit = async (id) => {
-      const m=(cloudData.laserMaterials||[]).find(x=>String(x.id)===String(id));
-      if(!m) return;
-      const nv=Number(prompt(`${m.name} - අලුත් 1in x 1in Price Rs`, m.price));
-      if(!Number.isFinite(nv) || nv<=0) return alert('Price එක හරියට දාන්න.');
-      try{
-        await commitUpdate('Laser Material Price',(s)=>{ const x=(s.laserMaterials||[]).find(y=>String(y.id)===String(id)); if(x) x.price=nv; });
-        radsRateCalc();
-      }catch(e){ alert(e.message); }
-    };
-    window.radsRateCalc = () => {
-      const rates=cloudData.rates||[];
-      const laserMats=[...(cloudData.laserMaterials||[])];
-      if(!laserMats.some(m=>m.name.toLowerCase()==='gold plastic 2mm')) laserMats.unshift({id:'LM-DEF', name:'Gold Plastic 2mm', price:19});
-      const canEditRates=window.radsCanSeeJobMoney() || window.radsIsSamila();
-      review.innerHTML=`<h2>🧮 Calculator - හැමෝගෙම Dashboard එකට</h2>
-        <div class="space-y-3">
-          <div class="bg-gray-50 border rounded-xl p-3 space-y-2">
-            <div class="grid grid-cols-3 gap-2">
-              <select id="rc_flex" class="border rounded-lg px-2 py-1.5 text-sm font-bold">${rates.map(r=>`<option value="${Number(r.rate||0)}">${txt(r.name||'')}</option>`).join('')||'<option value="0">Rate Card එක හිස්යි</option>'}</select>
-              <input id="rc_f_w" type="number" min="0" step="0.01" placeholder="Width (ft)" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_f_h" type="number" min="0" step="0.01" placeholder="Height (ft)" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-            </div>
-            <button type="button" onclick="radsCalcFlex()" class="bg-black text-white px-4 py-2 rounded-xl text-sm font-black">Rate Card ගාන බලන්න</button>
-            <div id="rc_flex_result" class="bg-white rounded-lg p-2 text-sm"></div>
-          </div>
-          <hr />
-          <div class="bg-violet-50 border border-violet-200 rounded-xl p-3 space-y-2">
-            <h3 class="font-black text-sm">✂️ Laser Cut Calculator</h3>
-            <select id="rc_l_mat" onchange="radsLaserMatChange()" class="w-full border rounded-lg px-2 py-1.5 text-sm font-bold">
-              <option value="">Laser Material තෝරන්න (1in x 1in Price එක වර්ගෙ අනුව වෙනස්)</option>
-              ${laserMats.map(m=>`<option value="${Number(m.price||0)}">${txt(m.name)} - Rs. ${Number(m.price||0)} / sq.in</option>`).join('')}
-            </select>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="rc_l_w" type="number" min="0" step="0.01" placeholder="Width (in)" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_l_h" type="number" min="0" step="0.01" placeholder="Height (in)" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_l_price" type="number" min="0" step="0.01" placeholder="1in x 1in Price Rs" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_l_qty" type="number" min="1" step="1" value="1" placeholder="Qty (කීයක්ද)" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_l_cut" type="number" min="0" step="0.01" value="100" placeholder="Cutting - 1 min Price Rs" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-              <input id="rc_l_time" type="text" placeholder="Cutting Time HH:MM:SS" class="border rounded-lg px-2 py-1.5 text-sm font-bold" />
-            </div>
-            <button type="button" onclick="radsCalcLaser()" class="bg-violet-700 text-white px-4 py-2 rounded-xl text-sm font-black">Laser Cut Total ගන්න</button>
-            <div id="rc_laser_result" class="bg-white rounded-lg p-2 text-sm"></div>
-          </div>
-          ${canEditRates?`<div class="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2">
-            <h3 class="font-black text-sm">📋 Laser Materials - Rate දාන්නේ Samila / Director</h3>
-            <p class="text-[11px] text-gray-600">Material එකක් තෝරපු ගමන් ඒකේ 1in x 1in Price එක තනියම වැටෙනවා. Rate වෙනස් කරන්න මෙතනින්.</p>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <input id="rc_lm_name" type="text" placeholder="Material නම (Gold Plastic 2mm)" class="border rounded-lg px-2 py-1.5 text-xs font-bold" />
-              <input id="rc_lm_price" type="number" min="0" step="0.01" placeholder="1in x 1in Price Rs" class="border rounded-lg px-2 py-1.5 text-xs font-bold" />
-              <button type="button" onclick="radsLaserMatAdd()" class="bg-black text-white px-3 py-1.5 rounded-lg text-xs font-black">+ Material Add</button>
-            </div>
-            <div class="space-y-1">${(cloudData.laserMaterials||[]).length?(cloudData.laserMaterials||[]).map(m=>`<div class="flex justify-between gap-2 text-xs bg-white border rounded px-2 py-1"><span><b>${txt(m.name)}</b> - Rs. ${Number(m.price||0)} / sq.in</span><span class="flex gap-1"><button type="button" onclick="radsLaserMatEdit('${m.id}')" class="bg-amber-500 text-white px-2 py-0.5 rounded font-bold">✏️ Rate</button><button type="button" onclick="radsLaserMatDel('${m.id}')" class="bg-red-600 text-white px-2 py-0.5 rounded font-bold">🗑️</button></span></div>`).join(''):`<p class="text-xs text-gray-500">තවම Save කරපු Materials නෑ - Gold Plastic 2mm (Rs. 19) Default එකෙන් පේනවා. අලුත් එකක් උඩින් Add කරන්න.</p>`}</div>
-          </div>`:''}
-        </div>
-        <div class="rads-actions"><button type="button" data-close>වසන්න</button></div>`;
-      review.querySelector('[data-close]').onclick=()=>review.close();
-      if(!review.open) review.showModal();
-    };
-    window.onBillItemSelect = (idx, val, target = 'draftBill') => {
+  window.onBillItemSelect = (idx, val, target = 'draftBill') => {
     const item = ui[target].items[idx];
     // V19: Extra Item Code එකෙන් තෝරලා නම් එවෙලෙම මිල වැටෙන්න ඕන
     const extra=(cloudData.extraItems||[]).find(x=>x.code===val||String(val).startsWith(x.code+' -')||x.name===val);
@@ -1601,25 +1342,22 @@
     const urgent=document.getElementById('nj_urgent').checked;
     if(!name||!designerId)return alert('Job නම සහ Designer තෝරන්න.');
     try{
-      const _qNo=(document.getElementById('nj_qno')?.value||'').trim(); const _iNo=(document.getElementById('nj_inv')?.value||'').trim(); const _qItems=(window._njQuoteItems||[]).filter(it=>(it.name||'').trim()||Number(it.amount||0)>0).map(it=>({name:it.name.trim(),amount:Number(it.amount||0)})); const _iItems=(window._njInvItems||[]).filter(it=>(it.name||'').trim()||Number(it.amount||0)>0).map(it=>({name:it.name.trim(),amount:Number(it.amount||0)})); const _qTot=_qItems.reduce((a,it)=>a+it.amount,0); const _iTot=_iItems.reduce((a,it)=>a+it.amount,0);
       await commitUpdate('Job assigned',(state,creator)=>{
         if(!isManagerOrCashier(creator))throw Error('Job එකතු කිරීමට අවසර නැහැ.');
         const designer=state.staff.find(s=>s.id===designerId&&s.role==='Designer'&&!s.disabled);
         if(!designer)throw Error('සක්‍රීය Designer තෝරන්න.');
         const linked=billNo?state.bills.find(b=>b.id.toUpperCase()===billNo&&b.status!=='Void'):null;
-        if(billNo&&!linked)throw Error('බිල් අංකය හමු වුණේ නැහැ.'); let qNo=_qNo, iNo=_iNo; const _allJobs=[...(state.jobs||[]),...(state.brandingJobs||[])]; const _dupNo=(f,v)=>!!(v && _allJobs.some(j=>String(j[f]||'').toLowerCase()===String(v).toLowerCase())); const _nextNo=(f,p)=>{ let mx=0; _allJobs.forEach(j=>{ const m=String(j[f]||'').match(/(\d+)\s*$/); if(m) mx=Math.max(mx, Number(m[1]||0)); }); return p+'-'+String(mx+1).padStart(3,'0'); }; if(!qNo) qNo=_nextNo('quoteNo','Q'); if(!iNo) iNo=_nextNo('invNo','INV'); if(_dupNo('quoteNo',qNo)) throw Error('Quotation No '+qNo+' දැනටමත් තියෙනවා.'); if(_dupNo('invNo',iNo)) throw Error('Invoice No '+iNo+' දැනටමත් තියෙනවා.');
+        if(billNo&&!linked)throw Error('බිල් අංකය හමු වුණේ නැහැ.');
         state.jobs.unshift({
           id:nextId(state.jobs,'',4),name,billNo,cat,urgent,date:todayISO(),finish:finish||todayISO(),
           creatorId:creator.id,giver:creator.name,creatorSection:creator.sector||creator.role,
-          designerId,designer:designer.name,constructor:constructorName||'-',amount:linked?.total||_iTot||_qTot||0,bankPaid:0,quoteNo:qNo,quoteItems:_qItems,quoteTotal:_qTot,invNo:iNo,invItems:_iItems,invTotal:_iTot,prodCost:0,transportCost:0,
+          designerId,designer:designer.name,constructor:constructorName||'-',amount:linked?.total||0,bankPaid:0,
           steps:{Mashimant:true,Quotation:true,JobStart:true,DesignerSelect:true,ArtworkOk:false,Print:false,Constructor:false,WorkStart:false,JobComplete:false,Invoice:!!linked,Payment:linked?.status==='FULL PAID'}
-        }); window._njQuoteItems=[{name:'',amount:0}]; window._njInvItems=[{name:'',amount:0}];
+        });
       });
     }catch(error){alert(error.message);}
   };
 
-  window.radsEditJobQuote = (jobId) => { if(!window.radsCanSeeJobMoney()) return alert('Quotation / Invoice බලන්න පුළුවන් Account / Management / Director ට විතරයි.'); const j=(cloudData.jobs||[]).find(x=>String(x.id)===String(jobId)); if(!j) return alert('Job එක හමු වුණේ නැහැ.'); window._ejJobId=j.id; window._ejQuoteItems=(j.quoteItems&&j.quoteItems.length)?JSON.parse(JSON.stringify(j.quoteItems)):[{name:'',amount:0}]; window._ejInvItems=(j.invItems&&j.invItems.length)?JSON.parse(JSON.stringify(j.invItems)):[{name:'',amount:0}]; review.innerHTML=`<h2>📋🧾 Quotation / Invoice - ${txt(j.name)} (#${txt(j.id)})</h2><div class="space-y-3"><div class="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b class="text-xs">📋 Quotation</b><label class="text-xs font-bold">Quotation No (Auto - වෙනස් කරන්න පුළුවන්) <input id="ej_qno" class="border rounded px-2 py-1 text-xs font-black w-28" value="${txt(j.quoteNo||window.radsNextJobNo('quoteNo','Q'))}"/></label></div><div id="ej_quote_items" class="space-y-1">${window.radsQIRows('ejq')}</div><div class="flex gap-2 flex-wrap"><button type="button" onclick="radsQIAdd('ejq')" class="bg-amber-500 text-white px-2 py-1 rounded text-[11px] font-bold">+ Quotation Item</button><button type="button" onclick="radsQICopy('ejq','eji')" class="bg-blue-600 text-white px-2 py-1 rounded text-[11px] font-bold">Quotation Items → Invoice</button><span class="text-xs font-black ml-auto">Total: <b id="ej_quote_total">Rs.${window.radsQISum(window._ejQuoteItems).toLocaleString()}</b></span></div></div><div class="border-2 border-blue-300 bg-blue-50 rounded-xl p-3 space-y-2"><div class="flex flex-wrap justify-between gap-2"><b class="text-xs">🧾 Invoice</b><label class="text-xs font-bold">Invoice No (Auto - වෙනස් කරන්න පුළුවන්) <input id="ej_inv" class="border rounded px-2 py-1 text-xs font-black w-28" value="${txt(j.invNo||window.radsNextJobNo('invNo','INV'))}"/></label></div><div id="ej_inv_items" class="space-y-1">${window.radsQIRows('eji')}</div><div class="flex gap-2 flex-wrap"><button type="button" onclick="radsQIAdd('eji')" class="bg-blue-600 text-white px-2 py-1 rounded text-[11px] font-bold">+ Invoice Item</button><span class="text-xs font-black ml-auto">Total: <b id="ej_inv_total">Rs.${window.radsQISum(window._ejInvItems).toLocaleString()}</b></span></div></div><div class="border-2 border-emerald-300 bg-emerald-50 rounded-xl p-3 space-y-2"><b class="text-xs">🏭 නිශ්පාදන පිරිවැය + 🚚 ප්‍රවාහන වියදම්</b><div class="flex gap-2 flex-wrap"><label class="text-xs font-bold">🏭 නිශ්පාදන පිරිවැය Rs <input id="ej_prod" type="number" min="0" step="0.01" value="${Number(j.prodCost||0)}" class="border rounded px-2 py-1 text-xs w-32"/></label><label class="text-xs font-bold">🚚 ප්‍රවාහන වියදම Rs <input id="ej_trans" type="number" min="0" step="0.01" value="${Number(j.transportCost||0)}" class="border rounded px-2 py-1 text-xs w-32"/></label></div><p class="text-[10px] text-gray-600">ශුද්ධ ලාභය = Invoice (හෝ Quotation) Total − නිශ්පාදන පිරිවැය − ප්‍රවාහන වියදම</p></div><button onclick="radsSaveJobQuote()" class="w-full bg-[#E31E24] text-white py-2 rounded-xl text-sm font-black">💾 Quotation / Invoice / වියදම් Save</button></div>`; if(!review.open) review.showModal(); };
-  window.radsSaveJobQuote = async () => { const id=window._ejJobId; const qNo=(document.getElementById('ej_qno')?.value||'').trim(); const iNo=(document.getElementById('ej_inv')?.value||'').trim(); const prod=Number(document.getElementById('ej_prod')?.value||0); const trans=Number(document.getElementById('ej_trans')?.value||0); const qItems=(window._ejQuoteItems||[]).filter(it=>(it.name||'').trim()||Number(it.amount||0)>0).map(it=>({name:it.name.trim(),amount:Number(it.amount||0)})); const iItems=(window._ejInvItems||[]).filter(it=>(it.name||'').trim()||Number(it.amount||0)>0).map(it=>({name:it.name.trim(),amount:Number(it.amount||0)})); const qTot=qItems.reduce((a,it)=>a+it.amount,0); const iTot=iItems.reduce((a,it)=>a+it.amount,0); try{ await commitUpdate('Job Quotation/Invoice',(state)=>{ const j=(state.jobs||[]).find(x=>String(x.id)===String(id)); if(!j) throw Error('Job එක හමු වුණේ නැහැ.'); const all=[...(state.jobs||[]),...(state.brandingJobs||[])]; const dup=(f,v)=>!!(v && all.some(x=>String(x.id)!==String(id) && String(x[f]||'').toLowerCase()===String(v).toLowerCase())); let q=qNo, iv=iNo; const nx=(f,p)=>{ let mx=0; all.forEach(x=>{ const m=String(x[f]||'').match(/(\d+)\s*$/); if(m) mx=Math.max(mx, Number(m[1]||0)); }); return p+'-'+String(mx+1).padStart(3,'0'); }; if(!q) q=nx('quoteNo','Q'); if(!iv) iv=nx('invNo','INV'); if(dup('quoteNo',q)) throw Error('Quotation No '+q+' දැනටමත් තියෙනවා.'); if(dup('invNo',iv)) throw Error('Invoice No '+iv+' දැනටමත් තියෙනවා.'); j.quoteNo=q; j.quoteItems=qItems; j.quoteTotal=qTot; j.invNo=iv; j.invItems=iItems; j.invTotal=iTot; j.prodCost=prod; j.transportCost=trans; if(!j.billNo) j.amount=iTot||qTot||j.amount||0; }); alert('✅ Quotation / Invoice / වියදම් Save වුණා. Quotation Total Rs.'+qTot.toLocaleString()+' • Invoice Total Rs.'+iTot.toLocaleString()+' • ශුද්ධ ලාභ Rs.'+(iTot||qTot).toLocaleString()+' − '+(prod+trans).toLocaleString()+' = Rs.'+((iTot||qTot)-prod-trans).toLocaleString()); review.close(); render(); }catch(e){ alert(e.message); } };
   window.addJobBankTransfer = async (jobIdx) => {
     // FIX: Job bank money linked to a Bill MUST go through collectPayment() on the Bill.
     // Old code updated only the Job + bankTransfers, leaving Bill.balance unchanged,
@@ -1873,14 +1611,14 @@ window.withdrawMyTeaMoney = async (staffId) => {
       st.bought += qty;
       await saveCloud(`Added +${qty} to Stock: ${st.name}`);
     } else {
-      const rem = st.bought - st.used; const lowAt=(st.minQty==null||st.minQty==='')?1:Number(st.minQty); const isLow=rem<=lowAt; const payLbl=st.payStatus==='Full'||st.payStatus==='Full Payment'?'✅ Full':st.payStatus==='Settled'?'✅ Settled':st.payStatus==='Advanced'?'🟡 Advanced':'🔴 Borrowed';
+      const rem = st.bought - st.used;
       if (rem <= 0) return alert(`❌ ${st.name} තොගය 0 කි!`);
       st.used += 1;
       const newRem = st.bought - st.used;
       await saveCloud(`Used 1 ${st.name} (Remaining: ${newRem})`);
       if (newRem <= 1) {
         playSoundEffect('specialAlert');
-        alert(`⚠️ අඩු තොග!\n"${st.name}" තව ඉතුරු වී ඇත්තේ ${newRem} ක් පමණි! ඉක්මනින් ඇණවුම් කරන්න.`);
+        alert(`⚠️ LOW STOCK ALERT!\n"${st.name}" තව ඉතුරු වී ඇත්තේ ${newRem} ක් පමණි! ඉක්මනින් ඇණවුම් කරන්න.`);
       }
     }
     render();
@@ -2078,25 +1816,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
     `;
   }
 
-  function radsClearedProfit(list, kind) {
-    let n=0, inc=0, exp=0;
-    for(const j of (list||[])){
-      if(j.deletedAt) continue;
-      let income=0, cleared=false;
-      if(kind==='brand'){
-        income = Number(j.invoiceTotal||j.total||0);
-        const out = Math.max(0, income - Number(j.advance||0) - Number(j.paid||0));
-        cleared = income>0 && (out<=0 || j.status==='Paid');
-      } else {
-        income = Number(j.invTotal||j.quoteTotal||j.amount||0);
-        cleared = !!(j.steps && j.steps.Payment) || (income>0 && Number(j.bankPaid||0) >= income);
-      }
-      if(!cleared || income<=0) continue;
-      const expense = Number(j.prodCost||0) + Number(j.transportCost||0);
-      n++; inc+=income; exp+=expense;
-    }
-    return {n, inc, exp, profit: inc-exp};
-  }
   function renderTVMonitor() {
     const bals = calcCashierBalances();
     const mStats = calcMonthlyStats();
@@ -2145,36 +1864,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
           </div>
         </div>
 
-        <div class="bg-[#1b1b1b] border border-gray-800 p-4 rounded-2xl">
-          <h3 class="text-xs font-black text-emerald-400 mb-3">💰 OUTSTANDING CLEAR වුණු JOBS - ශුද්ධ ලාභය (Job වර්ග 2 වෙන වෙනම)</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div class="bg-[#111111] p-4 rounded-xl border border-gray-800">
-              <div class="text-[11px] font-bold text-cyan-400">🛠️ JOB BANK (${profitJob.n} Jobs Clear)</div>
-              <div class="mt-2 text-xs space-y-1">
-                <div class="flex justify-between"><span>ආදායම</span><b class="text-emerald-400">Rs. ${profitJob.inc.toLocaleString()}</b></div>
-                <div class="flex justify-between"><span>වියදම</span><b class="text-rose-400">Rs. ${profitJob.exp.toLocaleString()}</b></div>
-                <div class="flex justify-between border-t border-gray-800 pt-1"><span>ශුද්ධ ලාභය</span><b class="${profitJob.profit<0?'text-red-400':'text-emerald-300'}">Rs. ${profitJob.profit.toLocaleString()}</b></div>
-              </div>
-            </div>
-            <div class="bg-[#111111] p-4 rounded-xl border border-gray-800">
-              <div class="text-[11px] font-bold text-amber-400">🏢 COMPANY BRANDING (${profitBrand.n} Jobs Clear)</div>
-              <div class="mt-2 text-xs space-y-1">
-                <div class="flex justify-between"><span>ආදායම</span><b class="text-emerald-400">Rs. ${profitBrand.inc.toLocaleString()}</b></div>
-                <div class="flex justify-between"><span>වියදම</span><b class="text-rose-400">Rs. ${profitBrand.exp.toLocaleString()}</b></div>
-                <div class="flex justify-between border-t border-gray-800 pt-1"><span>ශුද්ධ ලාභය</span><b class="${profitBrand.profit<0?'text-red-400':'text-emerald-300'}">Rs. ${profitBrand.profit.toLocaleString()}</b></div>
-              </div>
-            </div>
-            <div class="bg-[#111111] p-4 rounded-xl border border-emerald-500/40">
-              <div class="text-[11px] font-bold text-emerald-300">✅ එකතුව (${profitAll.n} Jobs Clear)</div>
-              <div class="mt-2 text-xs space-y-1">
-                <div class="flex justify-between"><span>ආදායම</span><b class="text-emerald-400">Rs. ${profitAll.inc.toLocaleString()}</b></div>
-                <div class="flex justify-between"><span>වියදම</span><b class="text-rose-400">Rs. ${profitAll.exp.toLocaleString()}</b></div>
-                <div class="flex justify-between border-t border-gray-800 pt-1"><span>ශුද්ධ ලාභය</span><b class="${profitAll.profit<0?'text-red-400':'text-emerald-300'}">Rs. ${profitAll.profit.toLocaleString()}</b></div>
-              </div>
-            </div>
-          </div>
-          <p class="text-[10px] text-gray-400 mt-2">Outstanding එක සම්පූර්ණයෙන් Clear වුණු (Full Paid) Jobs විතරයි මෙතන ගණන් හැදෙන්නේ. Job Bank = Payment Tick / Bank Paid සම්පූර්ණයි. Company Branding = Invoice − Advance − Paid = 0.</p>
-        </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="bg-[#1b1b1b] border border-gray-800 p-4 rounded-2xl">
             <h3 class="text-xs font-black text-amber-400 mb-3">🛠️ ACTIVE JOBS IN PROGRESS (${activeJobs.length})</h3>
@@ -2288,7 +1977,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'printqueue', icon: '🖨️', label: 'Print Queue', badge: pendingPrintsCount, allow: true },
       { id: 'quotation', icon: '📄', label: 'Quotation', allow: !designerMode },
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
-      { id: 'stock', icon: '📦', label: 'Our Stock', allow: true },
+      { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
       { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
@@ -2506,7 +2195,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
               <button type="button" onclick="ui.tvMode=true; render();" class="rads-cash-primary">📺 Full TV Mode</button>
             </div>
             ${cashierMonitor(bals,true)}
-             <div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="radsPeopleOpen('constructor')" class="bg-cyan-700 text-white px-3 py-1.5 rounded-lg text-xs font-black">👷 Constructors</button><button type="button" onclick="radsPeopleOpen('management')" class="bg-violet-700 text-white px-3 py-1.5 rounded-lg text-xs font-black">👔 Management</button></div>
             <div class="grid grid-cols-2 gap-2 mt-3">
               <div class="rounded-lg border bg-white p-3"><span>Customer ණය</span><strong class="block">Rs. ${currency(mStats.totalCustomerDues)}</strong></div>
               <div class="rounded-lg border bg-white p-3"><span>මේ මාසයේ ලැබීම්</span><strong class="block">Rs. ${currency(mStats.mIncome)}</strong></div>
@@ -2582,7 +2270,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             { id: 'jobs', t: `🛠️ Jobs (${cloudData.jobs.length})`, d: 'Bill Link & Bank Transfers', c: 'bg-indigo-700' },
             { id: 'quotation', t: '📄 Quotation PDF', d: '1-Click Brand Letterhead PDF', c: 'bg-slate-800' },
             { id: 'tea', t: '☕ Tea Money & Leaves', d: `Purse: Rs.${cloudData.teaPurse}`, c: 'bg-amber-700' },
-            { id: 'stock', t: '📦 Our Stock', d: 'තොග, භාවිතය, ඉතිරිය බලන්න', c: 'bg-purple-700' },
+            { id: 'stock', t: '📦 Smart Stock', d: '1-Roll Left Low Stock Alert', c: 'bg-purple-700' },
             { id: 'rates', t: '📐 Editable Rate Card', d: 'Edit Prices & Add New Items', c: 'bg-cyan-800' }
           ].map(b => `
             <div onclick="setPage('${b.id}')" class="${b.c} text-white rounded-2xl p-4 shadow cursor-pointer hover:opacity-95 transition">
@@ -2606,8 +2294,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
     return `
       <div class="max-w-7xl mx-auto p-3 space-y-4" style="padding-bottom:110px">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-7 bg-white p-3 rounded-2xl shadow border space-y-1.5">
-            <div class="flex justify-between items-center border-b pb-1">
+          <div class="lg:col-span-7 bg-white p-4 rounded-2xl shadow border space-y-3">
+            <div class="flex justify-between items-center border-b pb-2">
               <span class="font-black text-sm">🧾 NEW BILL (${nextBillNo})</span>
               <span class="text-xs font-bold text-[#E31E24]">Auto / Manual Rate • Enter Key Ready ↵</span>
             </div>
@@ -2617,7 +2305,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </datalist>
 
             <div style="font-size:10px;font-weight:800;color:#666;margin-bottom:2px">Head Office - Medirigiriya</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div class="col-span-2">
                 <label class="text-[11px] font-bold">Customer Name (Optional)</label>
                 <input id="bill_cust_name" list="clients_list" type="text" value="${txt(d.customer)}"
@@ -2638,7 +2326,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   onchange="ui.draftBill.date=this.value; render();"
                   max="${getColomboDate()}"
                   class="w-full border rounded-lg px-2 py-1.5 text-xs font-black bg-blue-50" />
-                
+                <div class="text-[9px] text-gray-500">අද නම් අද දිනේ, ඊයේ Bill එකක් නම් ඊයේ දිනේ තෝරන්න. Total එක ඒ දිනටම එකතු වෙනවා.</div>
               </div>
               <div>
                 <label class="text-[11px] font-bold">Payment Mode</label>
@@ -2656,12 +2344,9 @@ window.withdrawMyTeaMoney = async (staffId) => {
             <datalist id="rate_items_list">
               ${cloudData.rates.map(r => `<option value="${r.name}">${r.isSqft ? `10-: Rs.${r.u10m ?? 0} | 10+: Rs.${r.u10p ?? 0}` : `Rs.${r.u10m ?? 0}`}</option>`).join('')}
             </datalist>
-              <datalist id="extra_codes_list">
-                ${(cloudData.extraItems||[]).map(x=>`<option value="${txt(x.code)}">${txt(x.name)} - Rs.${x.rate}</option>`).join('')}
-              </datalist>
 
             <!-- V18: Bill Cashier Default අයින් කළා - පැටලිල්ල නැති කරන්න, හැම Item / Without Item එකටම වෙන වෙනම Cashier -->
-            <div class="space-y-1">
+            <div class="space-y-2">
               <div class="flex justify-between items-center">
                 <span class="text-xs font-black">Items (Auto Rate හෝ Manual Rate / Direct Price)</span>
                 <button onclick="radsAddBillItem()" 
@@ -2670,15 +2355,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
               ${d.items.map((it, idx) => {
                 const nextRowOrSvc = (idx + 1 < d.items.length) ? `draftBill_item_${idx + 1}` : 'bill_svc_charge';
                 return `
-                  <div class="bg-gray-50 p-1.5 rounded-xl border grid grid-cols-12 gap-1 items-end">
-                    <div class="col-span-4 sm:col-span-2">
-                      <label class="text-[9px] font-bold text-gray-500 block">Item Code</label>
-                      <input list="extra_codes_list" type="text" value="${txt(it.extraCode||'')}" placeholder="Code එක දාන්න"
-                        onchange="radsBillItemCode(${idx}, this.value)"
-                        onkeydown="handleBillEnter(event, 'draftBill_item_${idx}')"
-                        class="w-full border rounded px-2 py-1.5 text-xs font-bold bg-white" />
-                    </div>
-                    <div class="col-span-8 sm:col-span-2">
+                  <div class="bg-gray-50 p-2 rounded-xl border grid grid-cols-12 gap-1.5 items-end">
+                    <div class="col-span-8 sm:col-span-3">
                       <label class="text-[9px] font-bold text-gray-500 block">Item Name</label>
                       <input id="draftBill_item_${idx}" list="rate_items_list" type="text" value="${txt(it.baseName || it.name)}" placeholder="👆 List එකෙන් තෝරන්න — Flex (6 Pass)..."
                         onchange="onBillItemSelect(${idx}, this.value, 'draftBill')"
@@ -2707,7 +2385,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                         onkeydown="handleBillEnter(event, 'draftBill_rate_${idx}')"
                         class="w-full border rounded px-1 py-1.5 text-xs font-bold text-center bg-white" />
                     </div>
-                    <div class="col-span-6 sm:col-span-1">
+                    <div class="col-span-6 sm:col-span-2">
                       <label class="text-[9px] font-bold text-amber-800 block text-center">Rate (Manual/Auto)</label>
                       <input id="draftBill_rate_${idx}" type="number" step="0.1" value="${it.rate || ''}" placeholder="Rate"
                         oninput="ui.draftBill.items[${idx}].rate=this.value; onBillSizeOrRateChange(${idx}, 'draftBill', 'rate');"
@@ -2831,15 +2509,15 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div data-history="bills" class="bg-white p-4 rounded-2xl shadow border overflow-x-auto">
           ${bulkControls()}
           <div class="flex justify-between items-center mb-2">
-            <h3 class="font-black text-sm">📜 BILLS HISTORY (${cloudData.bills.length})</h3>
-            <button onclick="exportMonthlyCSV()" class="bg-emerald-700 text-white px-3 py-1 rounded-lg text-xs font-bold">📥 Export Excel (CSV)</button>
+            <h3 class="font-black text-sm">📜 BILLS HISTORY (${(cloudData.bills||[]).filter(b=>b.status!=='Void'&&!b.voidDetails).length})</h3>
+            <button onclick="exportMonthlyCSV()" class="bg-emerald-700 text-white px-3 py-1 rounded-lg text-xs font-bold">📥 Export Excel (CSV)</button> ${isBossOrFamily(ui.user)?`<button onclick="radsDeleteAllOld()" class="bg-rose-700 text-white px-3 py-1 rounded-lg text-xs font-bold">🧹 පරණ ඔක්කොම මකන්න</button>`:``}
           </div>
           <table class="w-full text-xs text-left">
             <thead class="bg-gray-100 font-black">
               <tr>${isBossOrFamily(ui.user)?'<th class="p-2">Select</th>':''}<th class="p-2">Bill ID</th><th class="p-2">Date</th><th class="p-2">Customer</th><th class="p-2">Mode</th><th class="p-2">Total</th><th class="p-2">Paid</th><th class="p-2">Balance</th><th class="p-2">Status</th><th class="p-2">Action</th></tr>
             </thead>
             <tbody>
-              ${cloudData.bills.map(b => {
+              ${(cloudData.bills||[]).filter(b=>b.status!=='Void'&&!b.voidDetails).map(b => {
                 const totalPaidAmt = (b.advance || 0) + (b.bankPaid || 0);
                 return `
                   <tr class="border-b">
@@ -2860,7 +2538,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </tbody>
           </table>
         </div>
-         ${window.radsCanSeeJobMoney()?`<div class="mt-4 space-y-3"><div class="bg-amber-50 rounded-xl border-2 border-amber-400 p-3"><h3 class="font-black text-sm">💳 Accountant ට - නයට ගත් Our Stock (ඉතිරි ගෙවන්න තියෙනවා)</h3>${(cloudData.stock||[]).filter(x=>!x.archived&&Number(x.balanceDue||0)>0).map(x=>`<div class="border-t py-2 text-xs"><div class="flex justify-between gap-2"><b>${txt(x.name)}</b><span class="text-red-700 font-bold">ඉතිරි Rs.${Number(x.balanceDue||0).toLocaleString()}</span></div><div class="text-gray-600">Company: ${txt(x.company||'-')} • Seller: ${txt(x.seller||'-')} • මිලට ගත්තේ: ${txt(x.purchaseDate||'-')} ${txt(x.purchaseTime||'')} • මුළු Rs.${Number(x.totalAmount||0).toLocaleString()} • Advance Rs.${Number(x.advanceAmount||0).toLocaleString()} • ගෙවලා Rs.${Number(x.paidAmount||0).toLocaleString()}</div><div class="flex gap-2 mt-1"><button type="button" onclick="radsOurSettle('${txt(x.id)}','Bank Transfer')" class="bg-blue-600 text-white px-2 py-1 rounded font-bold">🏦 Bank Transfer</button><button type="button" onclick="radsOurSettle('${txt(x.id)}','Cheque')" class="bg-purple-600 text-white px-2 py-1 rounded font-bold">🧾 Cheque</button><button type="button" onclick="radsOurSettle('${txt(x.id)}','Cash')" class="bg-emerald-600 text-white px-2 py-1 rounded font-bold">💵 Cash</button></div></div>`).join('')||'<p class="text-xs mt-2">නයට ගත්ත Our Stock නෑ ✅</p>'}</div><div class="bg-emerald-50 rounded-xl border-2 border-emerald-400 p-3"><h3 class="font-black text-sm">✅ මුදල් පිය වූ Our Stock</h3>${(cloudData.stock||[]).filter(x=>!x.archived&&(x.payStatus==='Full'||x.payStatus==='Settled'||x.payStatus==='Full Payment')).map(x=>`<div class="border-t py-1 text-xs flex justify-between gap-2"><span><b>${txt(x.name)}</b> • ${txt(x.company||'-')}</span><span class="font-bold text-emerald-700">${x.payStatus==='Settled'?'✅ පියවලා ඉවරයි':'✅ Full Payment'}${Number(x.totalAmount||0)>0?` • Rs.${Number(x.totalAmount||0).toLocaleString()}`:''}</span></div>`).join('')||'<p class="text-xs mt-2">තවම නෑ.</p>'}</div>${window.radsLedgerHTML('Our')}</div>`:''}
       </div>
     `;
   }
@@ -3159,7 +2836,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
         ${!designerMode ? `
           <div class="bg-white p-4 rounded-2xl shadow border space-y-2">
             <h3 class="font-black text-sm">+ ADD NEW JOB (Link with Bill No)</h3>
-             <div class="flex flex-wrap gap-2"><button type="button" onclick="radsPeopleOpen('constructor')" class="bg-cyan-700 text-white px-3 py-1.5 rounded-lg text-xs font-black">👷 Constructors</button><button type="button" onclick="radsPeopleOpen('management')" class="bg-violet-700 text-white px-3 py-1.5 rounded-lg text-xs font-black">👔 Management</button></div>
             <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
               <input id="nj_name" type="text" placeholder="Job / Customer Name" class="col-span-2 border rounded-lg px-2.5 py-1.5 text-xs font-bold" />
               <input id="nj_bill" type="text" placeholder="Bill No (RADS-004)" class="border rounded-lg px-2.5 py-1.5 text-xs font-black uppercase" />
@@ -3169,11 +2845,10 @@ window.withdrawMyTeaMoney = async (staffId) => {
                 ${cloudData.staff.filter(s=>s.role==='Designer'&&!s.disabled).map(s=>`<option value="${txt(s.id)}">${txt(s.name)}</option>`).join('')}
               </select>
               <label class="col-span-2 text-xs font-bold">Constructor Name
-                <input id="nj_constructor" list="constructors_list" type="text" maxlength="100" placeholder="වැඩේ භාර කෙනාගේ නම" class="mt-1 w-full border rounded-lg px-2.5 py-1.5" /><datalist id="constructors_list">${(cloudData.constructors||[]).map(c=>`<option value="${txt(c.name)}">`).join('')}</datalist>
+                <input id="nj_constructor" type="text" maxlength="100" placeholder="වැඩේ භාර කෙනාගේ නම" class="mt-1 w-full border rounded-lg px-2.5 py-1.5" />
               </label>
               <input id="nj_finish" type="date" value="${getColomboDate()}" class="border rounded-lg px-2 py-1.5 text-xs font-bold" />
             </div>
-            ${window.radsCanSeeJobMoney()?`<div class="border-2 border-amber-300 bg-amber-50 rounded-xl p-3 space-y-2"><div class="flex flex-wrap justify-between items-center gap-2"><b class="text-xs">📋 Quotation - මේ Job එකේ Quotation</b><label class="text-xs font-bold">Quotation No (Auto - වෙනස් කරන්න පුළුවන්) <input id="nj_qno" class="border rounded px-2 py-1 text-xs font-black w-28" value="${txt(window.radsNextJobNo('quoteNo','Q'))}"/></label></div><div id="nj_quote_items" class="space-y-1">${window.radsQIRows('njq')}</div><div class="flex gap-2 flex-wrap"><button type="button" onclick="radsQIAdd('njq')" class="bg-amber-500 text-white px-2 py-1 rounded text-[11px] font-bold">+ Quotation Item</button><button type="button" onclick="radsQICopy('njq','nji')" class="bg-blue-600 text-white px-2 py-1 rounded text-[11px] font-bold">Quotation Items → Invoice</button><span class="text-xs font-black ml-auto">Quotation Total: <b id="nj_quote_total">Rs.${window.radsQISum(window._njQuoteItems||[]).toLocaleString()}</b></span></div></div><div class="border-2 border-blue-300 bg-blue-50 rounded-xl p-3 space-y-2"><div class="flex flex-wrap justify-between items-center gap-2"><b class="text-xs">🧾 Invoice - මේ Job එකේ Invoice</b><label class="text-xs font-bold">Invoice No (Auto - වෙනස් කරන්න පුළුවන්) <input id="nj_inv" class="border rounded px-2 py-1 text-xs font-black w-28" value="${txt(window.radsNextJobNo('invNo','INV'))}"/></label></div><div id="nj_inv_items" class="space-y-1">${window.radsQIRows('nji')}</div><div class="flex gap-2 flex-wrap"><button type="button" onclick="radsQIAdd('nji')" class="bg-blue-600 text-white px-2 py-1 rounded text-[11px] font-bold">+ Invoice Item</button><span class="text-xs font-black ml-auto">Invoice Total: <b id="nj_inv_total">Rs.${window.radsQISum(window._njInvItems||[]).toLocaleString()}</b></span></div><p class="text-[10px] text-gray-600">Item එකින් එක දාන මුදල් වල එකතුව තමයි මුළු ගාන (Total). Quotation එකේ Items ටික Invoice එකටත් Copy කරන්න පුළුවන්.</p></div>`:''}
             <div class="flex justify-between items-center pt-1">
               <label class="text-xs font-bold text-red-700 flex items-center gap-1"><input type="checkbox" id="nj_urgent" /> 🔥 Urgent / Rush Job</label>
               <button onclick="addNewJob()" class="bg-[#E31E24] text-white px-4 py-1.5 rounded-lg text-xs font-black">+ Save & Link Job</button>
@@ -3201,14 +2876,13 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   <div class="text-xs font-bold flex flex-wrap items-center gap-2">
                     ${isBossOrFamily(ui.user)?`<button type="button" class="text-red-700 underline" onclick="radsDeleteJob(this.dataset.job)" data-job="${txt(j.id)}">Delete Job</button>`:''}
                     <span>Finish: <b class="text-red-600">${txt(j.finish)}</b> | Designer: <b>${txt(staffDisplay(j.designerId,j.designer))}</b> | Added by: <b>${txt(staffDisplay(j.creatorId,j.giver))}</b> · ${txt(j.creatorSection)}</span>
-                    ${j.constructor&&j.constructor!=='-'?`<button type="button" onclick="radsPeopleOpen('constructor', this.dataset.n)" data-n="${txt(j.constructor)}" class="text-cyan-800 underline font-bold">👷 Constructor <b>${txt(j.constructor)}</b></button>`:''}
+                    ${j.constructor&&j.constructor!=='-'?`<span>Constructor <b>${txt(j.constructor)}</b></span>`:''}
                     ${!designerMode ? `<span class="text-cyan-800">🏦 Bank Paid: Rs.${j.bankPaid || 0}</span>` : ''}
                     ${!designerMode ? `<button onclick="addJobBankTransfer(${jIdx})" class="bg-cyan-700 text-white px-2 py-0.5 rounded text-[11px]">🏦 + Bank Transfer</button>` : ''}
                   </div>
                 </div>
 
-                ${window.radsCanSeeJobMoney()?`<div class="bg-amber-50 border border-amber-300 rounded-xl p-2 text-xs space-y-1"><div class="flex flex-wrap justify-between gap-2 items-center"><span><b>📋 Quotation ${txt(j.quoteNo||'—')}</b> • Total <b>Rs.${Number(j.quoteTotal||0).toLocaleString()}</b>${(j.quoteItems||[]).length?` • Items: ${j.quoteItems.map(it=>txt(it.name)+' Rs.'+Number(it.amount||0).toLocaleString()).join(' | ')}`:''}</span><span><b>🧾 Invoice ${txt(j.invNo||'—')}</b> • Total <b>Rs.${Number(j.invTotal||0).toLocaleString()}</b>${(j.invItems||[]).length?` • Items: ${j.invItems.map(it=>txt(it.name)+' Rs.'+Number(it.amount||0).toLocaleString()).join(' | ')}`:''}</span><span>🏭 නිශ්පාදන පිරිවැය <b>Rs.${Number(j.prodCost||0).toLocaleString()}</b> • 🚚 ප්‍රවාහන <b>Rs.${Number(j.transportCost||0).toLocaleString()}</b> • 💰 ශුද්ධ ලාභ <b class="${(Number(j.invTotal||j.quoteTotal||0)-Number(j.prodCost||0)-Number(j.transportCost||0))<0?'text-red-700':'text-emerald-700'}">Rs.${(Number(j.invTotal||j.quoteTotal||0)-Number(j.prodCost||0)-Number(j.transportCost||0)).toLocaleString()}</b></span><button onclick="radsEditJobQuote('${txt(j.id)}')" class="bg-amber-500 text-white px-2 py-0.5 rounded text-[11px] font-bold">✏️ Quotation / Invoice / වියදම් Edit</button></div></div>`:''}
-                  ${!designerMode && unpaidFinishWarning ? `
+                ${!designerMode && unpaidFinishWarning ? `
                   <div class="bg-[#E31E24] text-white px-3 py-1.5 rounded-lg text-xs font-black flex justify-between items-center">
                     <span>⚠️ JOB FINISHED නමුත් සල්ලි ගෙවා නැත! (Balance Due: Rs. ${linkedBill.balance})</span>
                     <button onclick="collectPayment('${linkedBill.id}')" class="bg-white text-red-700 px-2.5 py-0.5 rounded font-black">Collect Now</button>
@@ -3496,22 +3170,22 @@ window.withdrawMyTeaMoney = async (staffId) => {
       <div class="max-w-5xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4">
         <button type="button" class="rads-cash-primary mb-3" onclick="setPage('ground-flow-stock')">Ground Flow Stock</button>
         <label class="block mb-3">Search Material<input id="rads-stock-search" type="search" class="ml-2 border rounded p-2" placeholder="Material or category" value="${txt(ui.stockSearch)}"></label>
-        ${window.radsStockAlertBannerHTML()}${(window.radsStockAlertPing(),'')}<h2 class="font-black text-base mb-1">📦 OUR STOCK (Manual Mark Only)</h2>
-        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස අඩු තොග දැනුම්දීමක් එයි.</p>
+        <h2 class="font-black text-base mb-1">📦 WAREHOUSE STOCK (Manual Mark Only — 1-Roll Low Stock Alert)</h2>
+        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස Alert එකක් එයි.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="bg-gray-100 font-black"><tr><th class="p-2">Category</th><th class="p-2">Material</th><th class="p-2">Added</th><th class="p-2">Used</th><th class="p-2">Remaining</th><th class="p-2">අවම ගණන</th><th class="p-2">Company</th>${window.radsCanSeeJobMoney()?'<th class="p-2">Payment</th><th class="p-2">මිලට ගත්තේ</th>':''}<th class="p-2">Actions</th></tr></thead>
+            <thead class="bg-gray-100 font-black"><tr><th class="p-2">Category</th><th class="p-2">Material</th><th class="p-2">Added</th><th class="p-2">Used</th><th class="p-2">Remaining</th><th class="p-2">Actions</th></tr></thead>
             <tbody>
               ${cloudData.stock.map((st,i)=>({st,i})).sort((a,b)=>Number(isFlexStarter(b.st))-Number(isFlexStarter(a.st))).map(({st,i}) => {
                 if(st.archived)return "";
                 const rem = st.bought - st.used;
                 return `
-                  <tr data-stock-search="${txt(st.name+' '+st.cat)}" class="border-b ${isLow ? 'bg-red-50' : ''}">
+                  <tr data-stock-search="${txt(st.name+' '+st.cat)}" class="border-b ${rem <= 1 ? 'bg-red-50' : ''}">
                     <td class="p-2 font-bold text-gray-500">${st.cat}</td>
-                    <td class="p-2 font-black">${st.name} ${isLow ? '<span class="ml-1 px-1.5 py-0.5 bg-[#E31E24] text-white text-[10px] rounded">⚠️ LOW!</span>' : ''}</td>
+                    <td class="p-2 font-black">${st.name} ${rem <= 1 ? '<span class="ml-1 px-1.5 py-0.5 bg-[#E31E24] text-white text-[10px] rounded">⚠️ LOW!</span>' : ''}</td>
                     <td class="p-2 text-green-700 font-bold">${st.bought} ${st.unit}</td>
                     <td class="p-2 text-red-700 font-bold">${st.used} ${st.unit}</td>
-                    <td class="p-2 font-black text-blue-700 text-sm">${rem} ${st.unit}</td><td class="p-2">${lowAt} ${st.unit}</td><td class="p-2">${txt(st.company||'-')}</td>${window.radsCanSeeJobMoney()?`<td class="p-2 text-xs">${payLbl}${Number(st.balanceDue||0)>0?`<br><span class="text-red-700 font-bold">ඉතිරි Rs.${Number(st.balanceDue||0).toLocaleString()}</span>`:``}</td><td class="p-2 text-xs">${txt(st.purchaseDate||'-')} ${txt(st.purchaseTime||'')}<br>Seller: ${txt(st.seller||'-')}</td>`:``}
+                    <td class="p-2 font-black text-blue-700 text-sm">${rem} ${st.unit}</td>
                     <td class="p-2 flex gap-1.5">
                       <button onclick="updateStockItem(${i}, 1)" class="bg-emerald-600 text-white px-2.5 py-1 rounded font-bold">+ Add Stock</button>
                       <button onclick="updateStockItem(${i}, -1)" class="bg-[#E31E24] text-white px-2.5 py-1 rounded font-bold">− භාවිතය</button>
@@ -4152,9 +3826,6 @@ document.body.append(printRoot);
 const review = document.createElement('dialog');
 review.id='rads-bill-review';
 document.body.append(review);
-// GLOBAL: හැම Dialog එකකම පහළ තියෙන "වසන්න" Button එක අයින් කරලා, උඩ දකුණු පැත්තේ "✖ Close Tab" එකක් දානවා
-(function(){ const st=document.createElement('style'); st.textContent='.rads-close-tab{position:fixed;top:10px;right:10px;z-index:99999;background:#111;color:#fff;border:2px solid #fff;border-radius:9999px;padding:7px 13px;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)} .rads-actions button[data-close]{display:none!important} button[data-yard-close]{display:none!important}'; document.head.appendChild(st); const ensureCloseTab=()=>{ if(!review.open) return; if(review.querySelector('.rads-close-tab')) return; const b=document.createElement('button'); b.type='button'; b.className='rads-close-tab'; b.textContent='✖ Close Tab'; b.onclick=()=>{ const c=review.querySelector('[data-close], [data-yard-close]'); if(c){ c.click(); } else { review.close(); } }; review.prepend(b); }; new MutationObserver(ensureCloseTab).observe(review,{childList:true,attributes:true}); })();
-
 function doPrint(markup,mode) {
   printRoot.innerHTML=markup;
   document.body.dataset.radsPrint=mode;
@@ -4455,7 +4126,7 @@ async function voidHistory(type,ids) {
     await commitUpdate(`Void ${kind} (${ids.length})`,(state,person)=>{
       if (!isBossOrFamily(person)) throw Error('Boss access අවශ්‍යයි.');
       const records=type==='bills'?state.bills:state.pettyAdvances;
-      const matches=(records||[]).filter(row=>selected.has(String(row.id))&&row.status!=='Void'&&!row.voidDetails);
+      const matches=(records||[]).filter(row=>selected.has(String(row.id))&&(type==='bills'||(row.status!=='Void'&&!row.voidDetails)));
       if (matches.length!==ids.length) throw Error('තෝරාගත් සටහන් වෙනස් වී තිබෙනවා. නැවත තෝරන්න.');
       const details={date:todayISO(),time:new Date().toISOString(),by:person.id,byName:person.name,reason};
       for (const row of matches) {
@@ -4484,6 +4155,27 @@ async function voidHistory(type,ids) {
   }
 }
 window.deleteBill = id => voidHistory('bills',[String(id)]);
+    window.radsDeleteAllOld = async () => {
+      if(!isBossOrFamily(ui.user)) return;
+      const today=todayISO();
+      const oldBills=(cloudData.bills||[]).filter(b=>String(b.date||'')<today);
+      const oldPetty=(cloudData.pettyAdvances||[]).filter(a=>String(a.issuedDate||'')<today);
+      const oldExp=(cloudData.extraWorks||[]).filter(e=>String(e.date||'')<today);
+      if(!oldBills.length&&!oldPetty.length&&!oldExp.length) return alert('මකන්න පරණ Bills / Petty / වියදම් නෑ - ඔක්කොම අද ඒවා විතරයි.');
+      if(!confirm(`🧹 පරණ ඔක්කොම මකන්නද?\n\n• Bills ${oldBills.length}ක් (අදට කලින්)\n• Petty Cash ${oldPetty.length}ක් (අදට කලින්)\n• වියදම් ${oldExp.length}ක් (අදට කලින්)\n\n✅ අද (${today}) ඒවා මැකෙන්නේ නෑ.\n⚠️ මේක ආපහු ගන්න බෑ!`)) return;
+      try{
+        await commitUpdate('Delete ALL old bills + petty + expenses',(s,p)=>{
+          if(!isBossOrFamily(p)) throw Error('Boss access අවශ්‍යයි.');
+          const billIds=new Set(oldBills.map(b=>String(b.id)));
+          s.bills=(s.bills||[]).filter(b=>!billIds.has(String(b.id)));
+          s.pettyAdvances=(s.pettyAdvances||[]).filter(a=>String(a.issuedDate||'')>=today);
+          s.extraWorks=(s.extraWorks||[]).filter(e=>String(e.date||'')>=today);
+          if(s.plateOrders) s.plateOrders=s.plateOrders.filter(po=>!billIds.has(String(po.billId)) && !billIds.has(String(po.id).replace(/^PL-/,'')));
+        });
+        alert(`✅ පරණ ඒවා මැකුවා!\n\n• Bills ${oldBills.length}ක්\n• Petty ${oldPetty.length}ක්\n• වියදම් ${oldExp.length}ක්\n\nඅද ඒවා එහෙමම තියෙනවා.`);
+        render();
+      }catch(e){ alert(e.message); }
+    };
 window.addExtraWork = async (tag='') => {
   if(!isBillingRole())return;
   const person=document.getElementById('ew_person').value;
@@ -4635,24 +4327,18 @@ window.radsStockChange = async (index,mode) => {
   const raw=mode==='archive'?'0':prompt('Quantity',mode==='adjust'?String(cached.bought-cached.used):'1');
   if(raw===null||raw.trim()==='')return;
   const qty=Number(raw);
-   const _isBuy=(mode==='new'||mode==='add'); let _co='',_seller='',_pay='Full',_tot=0,_adv=0,_min=1,_pDate=getColomboDate(),_pTime=window.radsNowTime();
-   if(_isBuy){ _co=prompt('Company Name (සපයන ආයතනය)', mode==='new'?'':(cached?.company||''))||''; _seller=prompt('බඩු මිලට දුන් කෙනා (Seller)', mode==='new'?'':(cached?.seller||''))||''; _pay=(prompt('Payment - Full / Advanced / Borrowed', mode==='new'?'Full':(cached?.payStatus||'Full'))||'Full').trim(); if(!['Full','Advanced','Borrowed'].includes(_pay))_pay='Full'; _tot=Number(prompt('මුළු මුදල Rs (Total Amount)','0')||0); _adv=_pay==='Advanced'?Number(prompt('Advance මුදල Rs','0')||0):0; if(mode==='new')_min=Number(prompt('අවම ගණන (Minimum Quantity) - මේ ගණනට අඩු වුණොත් Alert එකක් එනවා','1')||1); _pDate=prompt('බඩු මිලට ගත් දිනය (YYYY-MM-DD)',getColomboDate())||getColomboDate(); _pTime=prompt('බඩු මිලට ගත් වෙලාව (HH:MM)',window.radsNowTime())||window.radsNowTime(); }
-   const _paid=_pay==='Full'?_tot:(_pay==='Advanced'?_adv:0); const _due=_pay==='Full'?0:(_pay==='Advanced'?Math.max(0,_tot-_adv):_tot);
-
   if(!Number.isSafeInteger(qty)||qty<0||(mode==='use'||mode==='add')&&qty===0)return alert('Quantity එක පරීක්ෂා කරන්න.');
   const reason=prompt('හේතුව')?.trim()||'—';
   try{
     await commitUpdate('Stock '+mode,(s,p)=>{
       if(!canUpdateStock(p)||(mode==='archive'&&!isBossOrFamily(p)))throw Error('Stock access අවශ්‍යයි.');
-       const _led=(nm)=>{ if(_pay==='Borrowed') window.radsPushLedger(s,{stockKind:'Our',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Accounts Payable (ණය)',amount:_tot,method:'Borrowed',ref:'',note:'නයට බඩු ගත්තා - මුළු මුදල ණයයි',by:p.name}); else if(_pay==='Advanced') window.radsPushLedger(s,{stockKind:'Our',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',creditAccount2:'Accounts Payable (ණය)',amount:_adv,amount2:_due,method:'Advanced',ref:'',note:'Advance දුන්නා - ඉතිරි ණයයි',by:p.name}); else if(_pay==='Full'&&_tot>0) window.radsPushLedger(s,{stockKind:'Our',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',amount:_tot,method:'Full Payment',ref:'',note:'Full Payment කරලා බඩු ගත්තා',by:p.name}); };
-
-      if(mode==='new'){s.stock.push({id:uuid(),cat:'General',name,unit:'Each',bought:qty,used:0,minQty:_min,company:_co,seller:_seller,purchaseDate:_pDate,purchaseTime:_pTime,payStatus:(_pay==='Full'?'Full':_pay),totalAmount:_tot,advanceAmount:_adv,paidAmount:_paid,balanceDue:_due,purchases:[{date:_pDate,time:_pTime,company:_co,seller:_seller,pay:_pay,total:_tot,advance:_adv,paid:_paid,due:_due,qty}]}); _led(name); return;}
+      if(mode==='new'){s.stock.push({id:uuid(),cat:'General',name,unit:'Each',bought:qty,used:0});return;}
       const st=s.stock.find(x=>x.id===itemId&&!x.archived);
       if(!st)throw Error('Item එක හමු වුණේ නැහැ.');
       const before=Number(st.bought)-Number(st.used);
       if(mode==='archive')st.archived=true;
       if(mode==='adjust')st.bought=Number(st.used)+qty;
-      if(mode==='add')st.bought=Number(st.bought)+qty; if(mode==='add'){ st.company=_co||st.company||''; st.seller=_seller||st.seller||''; st.purchaseDate=_pDate; st.purchaseTime=_pTime; st.totalAmount=Number(st.totalAmount||0)+_tot; st.advanceAmount=Number(st.advanceAmount||0)+_adv; st.paidAmount=Number(st.paidAmount||0)+_paid; st.balanceDue=Number(st.balanceDue||0)+_due; st.payStatus=st.balanceDue>0?_pay:((st.payStatus==='Borrowed'||st.payStatus==='Advanced'||_pay!=='Full')?'Settled':'Full'); (st.purchases||=[]).unshift({date:_pDate,time:_pTime,company:_co,seller:_seller,pay:_pay,total:_tot,advance:_adv,paid:_paid,due:_due,qty}); _led(st.name); }
+      if(mode==='add')st.bought=Number(st.bought)+qty;
       if(mode==='use'){
         if(qty>before)throw Error('Stock එක ප්‍රමාණවත් නැහැ.');
         st.used=Number(st.used)+qty;
@@ -4662,8 +4348,6 @@ window.radsStockChange = async (index,mode) => {
   }catch(err){alert(err.message);}
 };
 window.updateStockItem=(index,delta)=>radsStockChange(index,delta>0?'add':'use');
- window.radsOurSettle = async (id, method) => { const item=(cloudData.stock||[]).find(i=>i.id===id); if(!item) return alert('Item එක හමු වුණේ නැහැ.'); const due=Number(item.balanceDue||0); if(due<=0) return alert('මේකේ ගෙවන්න ඉතිරි නෑ.'); const amt=Number(prompt(method+' එකෙන් ගෙවන මුදල Rs (ඉතිරි Rs.'+due.toLocaleString()+')', due)||0); if(!amt||amt<=0) return; const ref=prompt(method==='Cheque'?'Cheque No':'Bank Ref / Slip No (නැත්තන් හිස්ව තියන්න)', '')||''; try{ await commitUpdate('Our Stock Payment - '+method,(s,p)=>{ const st=s.stock.find(x=>x.id===id&&!x.archived); if(!st) throw Error('Item එක හමු වුණේ නැහැ.'); st.paidAmount=Number(st.paidAmount||0)+amt; st.balanceDue=Math.max(0, Number(st.balanceDue||0)-amt); if(st.balanceDue<=0) st.payStatus='Settled'; (st.history||=[]).unshift({date:todayISO(),before:Number(st.bought)-Number(st.used),after:st.bought-st.used,reason:method+' ගෙවීම Rs.'+amt.toLocaleString()+' • '+(ref||'Ref නෑ')+' • ඉතිරි Rs.'+Number(st.balanceDue||0).toLocaleString(),by:p.name,mode:'settle'}); const creditAcc=method==='Cheque'?'Cheque Payable (නිකුත් කළ Cheque)':method==='Bank Transfer'?'Bank (බැංකු ගිණුම)':'Cash (ආදයම්)'; window.radsPushLedger(s,{stockKind:'Our',itemName:st.name,debitAccount:'Accounts Payable (ණය)',creditAccount:creditAcc,amount:amt,method:method,ref:ref,note:'ආදයම් වලින් ණය ගෙව්වා - '+method,by:p.name}); if(method==='Cheque'&&ref) window.radsPushCheque(s,{kind:'issued',no:ref,party:st.company||st.seller||'',amount:amt,date:todayISO(),stockKind:'Our',itemName:st.name,note:'Our Stock ණය ගෙවන්න නිකුත් කළ Cheque',by:p.name}); }); alert('✅ Rs.'+amt.toLocaleString()+' ගෙව්වා ('+method+').'); render(); }catch(e){ alert(e.message); } };
-
 const staffRoles=['Cashier','Cashire','Designer','Account','Management','Printing Operator','Sticker Worker','Yard Job'];
 
 
@@ -4902,11 +4586,11 @@ window.radsSettlePetty=async function(id){
   }catch(err){alert(err.message);}
 };
 function pettyMarkup(){
-  const rows=cloudData.pettyAdvances||[];
+  const rows=(cloudData.pettyAdvances||[]).filter(a=>!a.voidDetails);
   return `<section id="rads-petty-section" data-history="petty" class="bg-white p-4 rounded-2xl shadow border space-y-2">
     ${bulkControls()}
     <h3 class="font-black">Petty Cash · අත්තිකාරම්</h3>
-    <button class="bg-black text-white px-3 py-2 rounded-lg" onclick="radsIssuePetty()">+ මුදල් නිකුත් කරන්න</button>
+    <button class="bg-black text-white px-3 py-2 rounded-lg" onclick="radsIssuePetty()">+ මුදල් නිකුත් කරන්න</button> ${isBossOrFamily(ui.user)?`<button class="bg-rose-700 text-white px-3 py-2 rounded-lg" onclick="radsDeleteAllOld()">🧹 පරණ ඔක්කොම මකන්න</button>`:``}
     <div class="overflow-x-auto"><table class="w-full text-xs text-left">
     <thead><tr>${isBossOrFamily(ui.user)?'<th>Select</th>':''}<th>දිනය / Counter</th><th>නම / හේතුව</th><th>දුන් මුදල</th><th>ඉතුරු ලැබුණා</th><th>වියදම</th><th>තත්ත්වය</th></tr></thead>
     <tbody>${rows.map(a=>`<tr class="border-t">${bulkCell(a,Boolean(a.voidDetails))}<td class="py-2">${txt(a.issuedDate)} · ${txt(cashierFloors()[a.floor])}</td><td>${txt(a.person)} · ${txt(a.reason)}</td>
@@ -5010,7 +4694,7 @@ function renderAppGuide() {
     ['🖨️ Print Queue','Job එකට File + විස්තර දාලා Printing Room එකට යවන්න. Printing Room එකෙන් Printed කරපු ගමන් Sound + Notification එනවා. Pending Print කීයක් තියෙනවද කියලා උඩින් Badge එකෙන් පේනවා.'],
     ['📄 Quotation','Customer ට මිල කියන්න Quotation හදන්න. Items, Size, Rate දාලා PDF ගන්න. Quotation එකෙන්ම Bill එකට යන්නත් පුළුවන්.'],
     ['☕ Tea & Leaves','Tea එකේදි Staff ගේ පැමිණීම + Tea මුදල් වෙන් කිරීම දාන්න. Leave Roster එකේ දිනය, වර්ගය, හේතුව දාලා Leave ඉල්ලන්න. Family Approve කරාම විතරක් Leave එක Confirm වෙනවා.'],
-    ['📦 Our Stock + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 අඩු තොග දැනුම්දීම + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
+    ['📦 Stock Alert + Yard Stock','Stock එකේ Flex, Sticker, Ink වගේ තොග, භාවිතය, ඉතිරිය බලන්න. ඉවර වෙන්න ළඟදි 📦 Stock Low Notification + Sound එනවා. Yard Stock එකේ Ground එකේ බඩු බලන්න.'],
     ['🚗 Sticker & Fixing (Bookings)','වාහන Sticker, Fixing වැඩ වල Bookings දාන්න. දිනය, වාහන අංකය, Customer, වැඩේ දාන්න.'],
     ['📐 Rate Card','සේවා මිල බලන්න. 10 sqft වලට අඩු / වැඩි Rate 2ක් තියෙනවා. Family විතරක් Rate වෙනස් කරන්න පුළුවන්.'],
     ['⏳ Pending Bills + ණය Reminder','Pending Bills වලින් Balance තියෙන Bill එකේ Collect ඔබලා මුදල් ගන්න - Cash / Bank තෝරන්න. ණය තියෙන Customer කෙනෙක්ට WhatsApp එකෙන් Reminder යවන්න පුළුවන් - Reports එකෙන්.'],
@@ -5025,11 +4709,6 @@ function renderAppGuide() {
     ['⚠️ කරන්න එපා - වැරදීම්','1) වැරදි Cashier එකෙන් Bill දාන්න එපා. 2) Firebase Password එක කාටවත් දෙන්න එපා. 3) Internet නැති වෙලාවේ Bill දාන්න එපා - කොලේක ලියාගෙන Net ආවම දාන්න. 4) Delete කරන්න කලින් Family ට අහන්න - Delete වුණාම ආපහු ගන්න බෑ. 5) Backup එක අමතක කරන්න එපා - Jun 30 / Dec 31 අනිවාර්යයි.'],
   ];
   return `<section class="max-w-4xl mx-auto p-4 space-y-3"><h2 class="text-xl font-black">📖 සිංහල භාවිත මාර්ගෝපදේශය - අලුතෙන් එන අයට</h2><p class="text-sm text-gray-600">මේක කියෙව්වම System එකේ තියෙන පහසුකම් ඔක්කොම දැනගන්න පුළුවන්. එක එක Section එක ඔබලා බලන්න.</p>
-   <div class="bg-red-50 border-2 border-red-400 rounded-2xl p-3 space-y-2">
-     <h3 class="font-black text-sm">🔄 Fresh Start - අලුතෙන් පටන් ගන්න</h3>
-     <p class="text-xs text-gray-700">පරණ Bills, වියදම්, ණය, Tea Money ඔක්කොම 0 කරලා අලුතෙන් පටන් ගන්න. Rates, Staff, Stock තොග, Customers, BBD Rs. 1000 තියෙනවා. මේක ආපහු ගන්න බෑ - Boss / Family ට විතරයි. Button එක ඔබාම FRESH කියලා Type කරලා තහවුරු කරන්න ඕනේ.</p>
-     <button type="button" onclick="radsFreshStart()" class="bg-red-600 text-white px-3 py-2 rounded-lg text-xs font-black">🔄 Fresh Start කරන්න</button>
-   </div>
   ${sections.map(([title,description])=>`<details class="bg-white border rounded-xl p-3"><summary class="font-bold cursor-pointer">${title}</summary><p class="mt-2 text-sm leading-relaxed">${description}</p></details>`).join('')}
   <div class="bg-black text-white rounded-xl p-4"><strong>Technical Support · NS Udagedara</strong><br><a class="underline" href="https://wa.me/94769882044" target="_blank" rel="noopener noreferrer">WhatsApp 076 988 2044</a></div></section>`;
 }
@@ -5365,65 +5044,26 @@ function yardBalance(quantity,change,direction){
   return balance;
 }
 const yardLow=state=>(state.yardStock||[]).filter(item=>item.quantity<=item.lowAt);
-// ---- SHARED: Our Stock Low (Our + Ground + Yard) / Ledger (හර/බැර) / Cheque Register ----
-window.radsCanSeeJobMoney = () => { const u=ui.user||{}; const role=String(u.role||u.job||'').toLowerCase(); const name=String(u.name||'').toLowerCase(); return (typeof isBossOrFamily==='function' && isBossOrFamily(u)) || role.includes('director') || role.includes('management') || role.includes('account') || name.includes('account'); };
-window.radsCanSeeStockAlert = () => { const u=ui.user||{}; const role=String(u.role||u.job||'').toLowerCase(); const name=String(u.name||'').toLowerCase(); return (typeof isBossOrFamily==='function' && isBossOrFamily(u)) || role.includes('director') || role.includes('management') || role.includes('account') || role.includes('cashier') || name.includes('account'); };
-window.radsNowTime = () => { try{ return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Colombo'}); }catch(e){ return '09:00'; } };
-window.radsStockLowAll = () => { const st=cloudData||{}; const our=(st.stock||[]).filter(x=>!x.archived).map(x=>({kind:'Our Stock',name:x.name,rem:Number(x.bought||0)-Number(x.used||0),min:(x.minQty==null||x.minQty==='')?1:Number(x.minQty),unit:x.unit||'Each'})).filter(x=>x.rem<=x.min); const ground=(typeof groundStockRows==='function'?groundStockRows(st):[]).map(x=>({kind:'Ground Stock',name:x.name,rem:Number(x.quantity||0),min:(x.lowAt==null?null:Number(x.lowAt)),unit:'ft'})).filter(x=>x.min!=null && x.rem<=x.min); const yard=(st.yardStock||[]).map(x=>({kind:'Yard Stock',name:x.name+(x.code?' · '+x.code:''),rem:Number(x.quantity||0),min:Number(x.lowAt||0),unit:x.unit||''})).filter(x=>x.rem<=x.min); return {our,ground,yard,all:[...our,...ground,...yard]}; };
-window.radsStockAlertBannerHTML = () => { if(!window.radsCanSeeStockAlert()) return ''; const low=window.radsStockLowAll(); if(!low.all.length) return ''; return `<div class="bg-[#E31E24] text-white rounded-2xl p-4 space-y-1"><h3 class="font-black text-base">🚨 අඩු තොග - Our Stock ${low.all.length}ක් තියෙනවා! (Our ${low.our.length} · Ground ${low.ground.length} · Yard ${low.yard.length})</h3><p class="text-xs">Cashier / Management / Account / Director - අවම ගණනට අඩු වුණු අමුද්‍රව්‍ය ටික. වහාම Order කරන්න / ගෙන්නන්න.</p>${low.all.map(x=>`<div class="text-xs bg-white/15 rounded px-2 py-1 flex justify-between gap-2"><span><b>${txt(x.kind)}</b> - ${txt(x.name)}</span><span>ඉතිරි <b>${yardNumber(x.rem)} ${txt(x.unit)}</b> • අවම <b>${yardNumber(x.min)}</b></span></div>`).join('')}<button type="button" onclick="radsEnableNotifications()" class="mt-1 bg-white text-red-700 px-3 py-1 rounded font-black text-xs">🔔 Chrome Notification ON කරන්න</button></div>`; };
-window.radsStockAlertPing = () => { try{ if(!window.radsCanSeeStockAlert() || !('Notification' in window) || Notification.permission!=='granted') return; const low=window.radsStockLowAll(); if(!low.all.length) return; const key='rads-stock-alert-'+getColomboDate()+'-'+low.all.length; if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,'1'); window.radsNotify('🚨 අඩු තොග - Our Stock '+low.all.length, low.all.map(x=>x.kind+': '+x.name+' (ඉතිරි '+x.rem+')').join(' • ')); }catch(e){} };
-window.radsPushLedger = (state,entry) => { (state.ledger||=[]).unshift(Object.assign({id:'LED-'+Date.now()+'-'+Math.floor(Math.random()*1000),date:todayISO(),time:window.radsNowTime()},entry)); };
-window.radsPushCheque = (state,entry) => { (state.cheques||=[]).unshift(Object.assign({id:'CHQ-'+Date.now()+'-'+Math.floor(Math.random()*1000),date:todayISO(),status:'Pending'},entry)); };
-window.radsLedgerHTML = (kind) => { if(!window.radsCanSeeJobMoney()) return ''; const entries=(cloudData.ledger||[]).filter(e=>!kind||e.stockKind===kind); const payable=['Our','Ground','Yard'].reduce((sum,k)=>{ const arr=k==='Our'?(cloudData.stock||[]):k==='Ground'?(cloudData.groundFlowStock||[]):(cloudData.yardStock||[]); return sum+arr.reduce((a,i)=>a+Number(i.balanceDue||0),0); },0); return `<div class="bg-white rounded-xl border-2 border-slate-500 p-4"><h3 class="font-black">📒 හර / බැර ලේජරය - ණය ගෙවීම් (Double Entry)</h3><p class="text-xs text-gray-600 mt-1">ආයතනයේ ණය මුදල් ආදයම් වලින් ගෙවන හැම ගෙවීමක්ම මෙතන හර/බැර විදියට සටහන් වෙනවා. <b>දැනට ගෙවන්න ඉතිරි මුළු ණය: Rs.${payable.toLocaleString()}</b></p>${entries.slice(0,30).map(e=>`<div class="border-t py-2 text-xs"><div class="flex justify-between gap-2"><b>${txt(e.stockKind||'')} - ${txt(e.itemName||'')}</b><span class="font-bold">Rs.${Number(e.amount||0).toLocaleString()}</span></div><div class="text-gray-600">${txt(e.date||'')} ${txt(e.time||'')} • <b>හර (Debit):</b> ${txt(e.debitAccount||'')} ${e.creditAccount2?`• <b>බැර (Credit 2):</b> ${txt(e.creditAccount2)} Rs.${Number(e.amount2||0).toLocaleString()}`:''} • <b>බැර (Credit):</b> ${txt(e.creditAccount||'')} ${e.method?`• ${txt(e.method)}`:''} ${e.ref?`• Ref: ${txt(e.ref)}`:''}</div><div class="text-gray-500">${txt(e.note||'')} • සටහන් කළේ ${txt(e.by||'')}</div></div>`).join('')||'<p class="mt-2 text-sm">ලේජර් සටහන් තවම නෑ.</p>'}</div>`; };
-window.radsChequeRegisterHTML = () => { if(!window.radsCanSeeJobMoney()) return ''; const chq=cloudData.cheques||[]; const pend=chq.filter(c=>c.status==='Pending'); const cleared=chq.filter(c=>c.status==='Cleared'); const bounced=chq.filter(c=>c.status==='Bounced'); const notIssued=chq.filter(c=>c.status==='Not Issued'); const row=(c)=>`<div class="border-t py-2 text-xs"><div class="flex justify-between gap-2"><b>${c.kind==='received'?'⬇️ ලැබුණු Cheque':'⬆️ නිකුත් කළ Cheque'} - No: ${txt(c.no||'-')}</b><span class="font-bold">Rs.${Number(c.amount||0).toLocaleString()} • ${txt(c.status)}</span></div><div class="text-gray-600">${c.kind==='received'?'ලැබුණේ: ':'ගෙව්වේ: '}${txt(c.party||'-')} • දිනය: ${txt(c.date||'')} ${c.stockKind?`• Stock: ${txt(c.stockKind)} - ${txt(c.itemName||'')}`:''} ${c.jobRef?`• Job/Bill: ${txt(c.jobRef)}`:''} ${c.note?`• ${txt(c.note)}`:''}</div>${c.status==='Pending'?`<div class="flex gap-2 mt-1"><button type="button" onclick="radsChequeStatus('${txt(c.id)}','Cleared')" class="bg-emerald-600 text-white px-2 py-0.5 rounded font-bold">✅ Cleared (බැංකුවෙන් ගියා)</button><button type="button" onclick="radsChequeStatus('${txt(c.id)}','Bounced')" class="bg-red-600 text-white px-2 py-0.5 rounded font-bold">❌ Bounced (අගරු වුණා)</button><button type="button" onclick="radsChequeStatus('${txt(c.id)}','Not Issued')" class="bg-slate-600 text-white px-2 py-0.5 rounded font-bold">🚫 නිකුත් වුණේ නෑ</button></div>`:''}</div>`; return `<div class="bg-white rounded-xl border-2 border-purple-500 p-4"><h3 class="font-black">🧾 Cheque ලේජරය - ලැබුණු + නිකුත් කළ Cheque</h3><p class="text-xs text-gray-600 mt-1">Pending <b>${pend.length}</b> • Cleared <b>${cleared.length}</b> • Bounced (අගරු) <b>${bounced.length}</b> • නිකුත් වුණේ නෑ <b>${notIssued.length}</b></p><div class="flex flex-wrap gap-2 mt-2 text-xs"><input id="chq_no" placeholder="Cheque No" class="border rounded px-2 py-1 w-28"><input id="chq_party" placeholder="ලැබුණේ කාගෙන් / කාටද" class="border rounded px-2 py-1 w-44"><input id="chq_amt" type="number" min="0" step="0.01" placeholder="Amount Rs" class="border rounded px-2 py-1 w-28"><input id="chq_date" type="date" value="${getColomboDate()}" class="border rounded px-2 py-1"><input id="chq_ref" placeholder="Job / Bill No (තිබේ නම්)" class="border rounded px-2 py-1 w-32"><button type="button" onclick="radsChequeAddReceived()" class="bg-purple-600 text-white px-2 py-1 rounded font-bold">+ ලැබුණු Cheque එකක් දාන්න</button></div><div class="mt-2">${chq.slice(0,30).map(row).join('')||'<p class="text-sm">Cheque සටහන් නෑ.</p>'}</div></div>`; };
-window.radsChequeAddReceived = async () => { const no=(document.getElementById('chq_no')?.value||'').trim(); const party=(document.getElementById('chq_party')?.value||'').trim(); const amt=Number(document.getElementById('chq_amt')?.value||0); const date=(document.getElementById('chq_date')?.value||todayISO()); const ref=(document.getElementById('chq_ref')?.value||'').trim(); if(!no||!party||!amt) return alert('Cheque No, ලැබුණේ කාගෙන්ද, Amount - තුනම දාන්න.'); try{ await commitUpdate('Cheque Received - '+no,(state,person)=>{ if((state.cheques||[]).some(c=>String(c.no||'').toLowerCase()===no.toLowerCase()&&c.kind==='received')) throw Error('මේ Cheque No එක දැනටමත් තියෙනවා.'); window.radsPushCheque(state,{kind:'received',no,party,amount:amt,date,jobRef:ref,note:'ලැබුණු Cheque - Pending',by:person.name}); }); alert('✅ ලැබුණු Cheque එක දාගත්තා - Pending. Cleared / Bounced වුණාම මෙතනින්ම Mark කරන්න.'); render(); }catch(e){ alert(e.message); } };
-window.radsChequeStatus = async (id,status) => { const c=(cloudData.cheques||[]).find(x=>x.id===id); if(!c) return alert('Cheque එක හමු වුණේ නැහැ.'); if(c.status!=='Pending') return alert('මේ Cheque එක දැනටමත් '+c.status+' වෙලා.'); const note=prompt('සටහන (අවශ්‍ය නම්)', '')||''; try{ await commitUpdate('Cheque '+status+' - '+(c.no||''),(state,person)=>{ const ch=(state.cheques||[]).find(x=>x.id===id); if(!ch||ch.status!=='Pending') throw Error('Cheque එක දැනටමත් වෙනස් වෙලා.'); ch.status=status; ch.statusDate=todayISO(); if(note) ch.note=(ch.note||'')+' • '+note; if(status==='Cleared'&&ch.kind==='received') window.radsPushLedger(state,{stockKind:'Cheque',itemName:'ලැබුණු Cheque Cleared - No '+ch.no,debitAccount:'Bank (බැංකු ගිණුම)',creditAccount:'Accounts Receivable (ලැබිය යුතු)',amount:Number(ch.amount||0),method:'Cheque Cleared',ref:ch.no,note:'Customer ගෙන් ලැබුණු Cheque එක බැංකුවෙන් ගියා.',by:person.name}); if(status==='Cleared'&&ch.kind==='issued') window.radsPushLedger(state,{stockKind:ch.stockKind||'Cheque',itemName:'නිකුත් කළ Cheque Cleared - No '+ch.no,debitAccount:'Cheque Payable (නිකුත් කළ Cheque)',creditAccount:'Bank (බැංකු ගිණුම)',amount:Number(ch.amount||0),method:'Cheque Cleared',ref:ch.no,note:'නිකුත් කළ Cheque එක බැංකුවෙන් ගියා.',by:person.name}); if(status==='Bounced'&&ch.kind==='received') window.radsPushLedger(state,{stockKind:'Cheque',itemName:'ලැබුණු Cheque Bounced - No '+ch.no,debitAccount:'Accounts Receivable (ලැබිය යුතු - ආයෙත්)',creditAccount:'Cheque Bounced (අගරු)',amount:Number(ch.amount||0),method:'Cheque Bounced',ref:ch.no,note:'ලැබුණු Cheque එක අගරු වුණා - Customer ගෙන් ආයෙත් ගන්න ඕනේ.',by:person.name}); if(status==='Bounced'&&ch.kind==='issued') window.radsPushLedger(state,{stockKind:ch.stockKind||'Cheque',itemName:'නිකුත් කළ Cheque Bounced - No '+ch.no,debitAccount:'Cheque Payable (නිකුත් කළ Cheque)',creditAccount:'Accounts Payable (ණය - ආයෙත් ගෙවන්න ඕනේ)',amount:Number(ch.amount||0),method:'Cheque Bounced',ref:ch.no,note:'නිකුත් කළ Cheque එක අගරු වුණා - Supplier ට ආයෙත් ගෙවන්න ඕනේ.',by:person.name}); }); alert('✅ Cheque '+c.no+' → '+status); render(); }catch(e){ alert(e.message); } };
-window.radsNextJobNo = (field,prefix) => { let mx=0; [...(cloudData.jobs||[]), ...(cloudData.brandingJobs||[])].forEach(j=>{ const m=String(j[field]||'').match(/(\d+)\s*$/); if(m) mx=Math.max(mx, Number(m[1]||0)); }); return prefix+'-'+String(mx+1).padStart(3,'0'); };
-window.radsQISum = (items) => (items||[]).reduce((a,it)=>a+Number(it.amount||0),0);
-if(!window._njQuoteItems) window._njQuoteItems=[{name:'',amount:0}];
-if(!window._njInvItems) window._njInvItems=[{name:'',amount:0}];
-window.radsQIRows = (kind) => { const map={njq:{arr:'_njQuoteItems'},nji:{arr:'_njInvItems'},ejq:{arr:'_ejQuoteItems'},eji:{arr:'_ejInvItems'}}; const arrName=map[kind].arr; const items=window[arrName]||[]; return items.map((it,ix)=>`<div class="flex gap-2 items-center"><input class="flex-1 border rounded px-2 py-1 text-xs" placeholder="Item නම" value="${txt(it.name||'')}" oninput="window.${arrName}[${ix}].name=this.value"/><input type="number" min="0" step="0.01" class="w-28 border rounded px-2 py-1 text-xs" placeholder="Amount Rs" value="${Number(it.amount||0)}" oninput="window.${arrName}[${ix}].amount=Number(this.value||0); radsQICalc('${kind}')"/><span class="text-xs font-bold w-24" data-qi-line="${kind}-${ix}">Rs.${Number(it.amount||0).toLocaleString()}</span><button type="button" onclick="radsQIDel('${kind}',${ix})" class="bg-red-600 text-white px-2 py-0.5 rounded text-[10px]">🗑️</button></div>`).join(''); };
-window.radsQICalc = (kind) => { const map={njq:{arr:'_njQuoteItems',total:'nj_quote_total'},nji:{arr:'_njInvItems',total:'nj_inv_total'},ejq:{arr:'_ejQuoteItems',total:'ej_quote_total'},eji:{arr:'_ejInvItems',total:'ej_inv_total'}}; const m=map[kind]; if(!m) return; const items=window[m.arr]||[]; const tot=window.radsQISum(items); const el=document.getElementById(m.total); if(el) el.textContent='Rs.'+tot.toLocaleString(); items.forEach((it,ix)=>{ const s=document.querySelector(`[data-qi-line="${kind}-${ix}"]`); if(s) s.textContent='Rs.'+Number(it.amount||0).toLocaleString(); }); };
-window.radsQIAdd = (kind) => { const map={njq:{arr:'_njQuoteItems',cont:'nj_quote_items'},nji:{arr:'_njInvItems',cont:'nj_inv_items'},ejq:{arr:'_ejQuoteItems',cont:'ej_quote_items'},eji:{arr:'_ejInvItems',cont:'ej_inv_items'}}; const m=map[kind]; if(!m) return; (window[m.arr]||=[]).push({name:'',amount:0}); const c=document.getElementById(m.cont); if(c) c.innerHTML=window.radsQIRows(kind); window.radsQICalc(kind); };
-window.radsQIDel = (kind,ix) => { const map={njq:{arr:'_njQuoteItems',cont:'nj_quote_items'},nji:{arr:'_njInvItems',cont:'nj_inv_items'},ejq:{arr:'_ejQuoteItems',cont:'ej_quote_items'},eji:{arr:'_ejInvItems',cont:'ej_inv_items'}}; const m=map[kind]; if(!m) return; const arr=window[m.arr]||[]; arr.splice(ix,1); if(!arr.length) arr.push({name:'',amount:0}); const c=document.getElementById(m.cont); if(c) c.innerHTML=window.radsQIRows(kind); window.radsQICalc(kind); };
-window.radsQICopy = (fromKind,toKind) => { const map={njq:'_njQuoteItems',nji:'_njInvItems',ejq:'_ejQuoteItems',eji:'_ejInvItems'}; const src=window[map[fromKind]]||[]; const q=src.filter(it=>(it.name||'').trim()||Number(it.amount||0)>0); if(!q.length) return alert('Quotation එකේ Item එකක් නෑ. මුලින් Quotation Item එකක් දාන්න.'); window[map[toKind]]=JSON.parse(JSON.stringify(q)); const contMap={nji:'nj_inv_items',eji:'ej_inv_items'}; const c=document.getElementById(contMap[toKind]); if(c) c.innerHTML=window.radsQIRows(toKind); window.radsQICalc(toKind); };
 function renderYardStock(){
   const items=cloudData.yardStock||[],low=yardLow(cloudData);
   const movements=cloudData.yardMovements||[];
-  const canMoney=window.radsCanSeeJobMoney();
-  const borrowed=items.filter(i=>['Borrowed','Advanced','Credit'].includes(i.payStatus) && Number(i.balanceDue??i.totalAmount??0)>0);
-  const paid=items.filter(i=>i.payStatus==='Full' || i.payStatus==='Settled' || i.payStatus==='Full Payment');
-  const borrowedTot=borrowed.reduce((a,i)=>a+Number(i.balanceDue??i.totalAmount??0),0);
-  const payLabel=(i)=>i.payStatus==='Full'||i.payStatus==='Full Payment'?'✅ Full Payment':i.payStatus==='Settled'?'✅ පියවලා ඉවරයි (Settled)':i.payStatus==='Advanced'?'🟡 Advanced':'🔴 Borrowed (නයට)';
   return `<section class="max-w-6xl mx-auto p-4 space-y-4">
     <div class="rounded-2xl bg-slate-800 text-white p-5"><h2 class="text-2xl font-black">Yard Stock</h2>
-    <p class="mt-2">තොග වර්ග <strong>${items.length}</strong> · අඩු තොග <strong>${low.length}</strong>${canMoney?` · නයට ගත් <strong>${borrowed.length}</strong> (ඉතිරි Rs.${borrowedTot.toLocaleString()}) · පියවපු <strong>${paid.length}</strong>`:''}</p>
+    <p class="mt-2">තොග වර්ග <strong>${items.length}</strong> · අඩු තොග <strong>${low.length}</strong></p>
     ${canUpdateStock(ui.user)?'<button type="button" onclick="radsYardForm()" class="mt-3 bg-white text-slate-800 font-bold rounded px-3 py-2">+ අලුත් තොග වර්ගයක්</button>':''}</div>
-    ${window.radsStockAlertBannerHTML()}
-    <div class="bg-red-50 rounded-xl border-2 border-red-300 p-4"><h3 class="font-black text-red-800">🔴 අඩු අමුද්‍රව්‍ය පියවීම හා සටහන</h3><p class="text-xs text-gray-600 mt-1">Stock එකේ අවම වූ / අඩු වුණු අමුද්‍රව්‍ය ඔක්කොම මෙතන. අඩු එකක් ගෙන්නන්න / ගෙවන්න ඕනේ නම් සටහනක් දාලා Save කරන්න.</p>
-    ${low.length?low.map(i=>{ const short=Math.max(0, Math.round((Number(i.lowAt||0)-Number(i.quantity||0))*1000)/1000); return `<div class="border-t py-2 text-sm"><div class="flex justify-between gap-2"><b>${txt(i.name)}${i.code?' · '+txt(i.code):''}</b><span class="text-red-700 font-bold">ඉතිරි ${yardNumber(i.quantity)} ${txt(i.unit)} • අවම ${yardNumber(i.lowAt)} • අඩු ${yardNumber(short)} ${txt(i.unit)}</span></div><div class="text-xs text-gray-600">සටහන: ${txt(i.lowNote||'-')}</div>${canUpdateStock(ui.user)?`<div class="flex gap-2 mt-1"><input id="lowNote_${txt(i.id)}" class="flex-1 border rounded px-2 py-1 text-xs" placeholder="සටහන - උදා: Order කළා, හෙට එනවා, ගෙවන්න ඕනේ..." value="${txt(i.lowNote||'')}"/><button type="button" onclick="radsYardLowNote('${txt(i.id)}')" class="bg-red-600 text-white px-2 py-1 rounded text-xs font-bold">💾 සටහන Save</button></div>`:''}</div>`; }).join(''):'<p class="mt-2 text-sm">✅ අඩු තොග නැහැ - ඔක්කොම තොග අවමයට වඩා තියෙනවා.</p>'}</div>
-    ${canMoney?`<div class="bg-amber-50 rounded-xl border-2 border-amber-400 p-4"><h3 class="font-black">💳 Accountant ට - නයට ගත් සියලු භාණ්ඩ (සල්ලි නොදී ගෙන ආ සියල්ල)</h3><p class="text-xs text-gray-600 mt-1">මෙතන තියෙන්නේ තවම සල්ලි නොගෙවපු / අඩුවෙන් ගෙවපු භාණ්ඩ විතරයි. ගෙවන්නේ පස්සේ කාලෙක - Bank Transfer එකෙන් හරි Cheque එකක් නිකුත් කරලා හරි.</p>
-    ${borrowed.length?borrowed.map(i=>`<div class="border-t py-2 text-sm"><div class="flex justify-between gap-2"><b>${txt(i.name)}${i.code?' · '+txt(i.code):''}</b><span class="text-red-700 font-bold">ඉතිරි ගෙවන්න Rs.${Number(i.balanceDue??i.totalAmount??0).toLocaleString()}</span></div><div class="text-xs text-gray-600">Supplier: ${txt(i.supplier||'-')} | Acc: ${txt(i.supplierAcc||'-')} | Contact: ${txt(i.supplierPhone||'-')} | Seller: ${txt(i.seller||'-')} | මිලට ගත්තේ: ${txt(i.purchaseDate||'-')} ${txt(i.purchaseTime||'')} | Qty: ${yardNumber(i.quantity)} ${txt(i.unit)} • මුළු මුදල Rs.${Number(i.totalAmount||0).toLocaleString()} • Advance Rs.${Number(i.advanceAmount||0).toLocaleString()} • දැනට ගෙවලා Rs.${Number(i.paidAmount||0).toLocaleString()} ${i.lastPayMethod?`• අන්තිමට ${txt(i.lastPayMethod)} (${txt(i.lastPayRef||'')} / ${txt(i.lastPayDate||'')})`:''}</div><div class="flex gap-2 mt-1"><button type="button" onclick="radsYardSettle('${txt(i.id)}','Bank Transfer')" class="bg-blue-600 text-white px-2 py-1 rounded text-xs font-bold">🏦 Bank Transfer එකෙන් ගෙව්වා</button><button type="button" onclick="radsYardSettle('${txt(i.id)}','Cheque')" class="bg-purple-600 text-white px-2 py-1 rounded text-xs font-bold">🧾 Cheque එක නිකුත් කළා</button><button type="button" onclick="radsYardSettle('${txt(i.id)}','Cash')" class="bg-emerald-600 text-white px-2 py-1 rounded text-xs font-bold">💵 Cash ගෙව්වා</button></div></div>`).join(''):'<p class="mt-2 text-sm">නයට ගත්ත Stock නෑ ✅</p>'}</div>
-    <div class="bg-emerald-50 rounded-xl border-2 border-emerald-400 p-4"><h3 class="font-black">✅ මුදල් පිය වූ සියලු අමුද්‍රව්‍ය</h3><p class="text-xs text-gray-600 mt-1">Full Payment කරපු හැම භාණ්ඩයක්ම + නයට අරන් පස්සේ සම්පූර්ණයෙන්ම පියවපු භාණ්ඩ ඔක්කොම මෙතන.</p>
-    ${paid.length?paid.map(i=>`<div class="border-t py-2 text-sm flex justify-between gap-2"><span><b>${txt(i.name)}${i.code?' · '+txt(i.code):''}</b><span class="text-xs text-gray-600"> • Supplier: ${txt(i.supplier||'-')} • Seller: ${txt(i.seller||'-')} • මිලට ගත්තේ: ${txt(i.purchaseDate||'-')} ${txt(i.purchaseTime||'')} • Qty: ${yardNumber(i.quantity)} ${txt(i.unit)}</span></span><span class="font-bold text-emerald-700 whitespace-nowrap">${i.payStatus==='Settled'?'✅ පියවලා ඉවරයි':'✅ Full Payment'} ${Number(i.totalAmount||0)>0?`• Rs.${Number(i.totalAmount||0).toLocaleString()}`:''}</span></div>`).join(''):'<p class="mt-2 text-sm">තවම මුදල් පියවපු භාණ්ඩ නෑ.</p>'}</div>
-    ${window.radsLedgerHTML('Yard')}
-    ${window.radsChequeRegisterHTML()}`:''}
-    <div class="bg-white rounded-xl border p-4 overflow-auto"><h3 class="font-black mb-2">📦 අලුතෙන් ඇඩ්කළ Stock (හැමෝටම පේනවා)</h3><table class="w-full text-left text-sm">
-    <thead><tr><th>ද්‍රව්‍යය / වර්ග අංකය</th><th>කාණ්ඩය</th><th>ඉතිරි ප්‍රමාණය</th><th>අවම තොගය</th>${canMoney?'<th>Payment</th>':''}<th>ක්‍රියාව</th></tr></thead>
+    <div class="bg-white rounded-xl border p-4"><h3 class="font-black">අඩු තොග</h3>
+    <p>${low.map(i=>`${txt(i.name)} · ${yardNumber(i.quantity)} ${txt(i.unit)}`).join(' | ')||'අඩු තොග නැහැ.'}</p></div>
+    <div class="bg-white rounded-xl border p-4 overflow-auto"><table class="w-full text-left text-sm">
+    <thead><tr><th>ද්‍රව්‍යය / වර්ග අංකය</th><th>කාණ්ඩය</th><th>ඉතිරි ප්‍රමාණය</th><th>අවම තොගය</th><th>ක්‍රියාව</th></tr></thead>
     <tbody>${items.map(i=>`<tr class="border-t"><td class="py-2 font-bold">${txt(i.name)}${i.code?' · '+txt(i.code):''}</td><td>${txt(i.category)}</td>
     <td class="${i.quantity<=i.lowAt?'text-red-700 font-bold':'font-bold'}">${yardNumber(i.quantity)} ${txt(i.unit)}</td><td>${yardNumber(i.lowAt)}</td>
-    ${canMoney?`<td class="text-xs">${payLabel(i)}${((['Borrowed','Advanced','Credit'].includes(i.payStatus)&&Number(i.balanceDue??0)>0)?`<br><span class="text-red-700 font-bold">ඉතිරි Rs.${Number(i.balanceDue||0).toLocaleString()}</span>`:'')}</td>`:''}
     <td>${canUpdateStock(ui.user)?`<button type="button" class="underline mr-3" data-yard-id="${txt(i.id)}" data-yard-mode="in">+ ලැබුණා</button>
     <button type="button" class="underline" data-yard-id="${txt(i.id)}" data-yard-mode="out">− නිකුත් කළා</button>`:''}</td></tr>`).join('')}</tbody></table>
     ${items.length?'':'<p class="mt-2">Yard Stock ද්‍රව්‍ය තවම එකතු කර නැහැ.</p>'}</div>
     <div class="bg-white rounded-xl border p-4"><h3 class="font-black">මෑත තොග ගනුදෙනු</h3>
-    ${movements.slice(0,30).map(m=>`<div class="border-t py-2 text-sm"><strong>${txt(m.name)}</strong> · ${m.direction==='out'?'නිකුත් කළා':m.direction==='settle'?'ගෙව්වා':'ලැබුණා'} ${yardNumber(m.amount)} ${txt(m.unit)} · ඉතිරි ${yardNumber(m.balance)}<br>
+    ${movements.slice(0,30).map(m=>`<div class="border-t py-2 text-sm"><strong>${txt(m.name)}</strong> · ${m.direction==='out'?'නිකුත් කළා':'ලැබුණා'} ${yardNumber(m.amount)} ${txt(m.unit)} · ඉතිරි ${yardNumber(m.balance)}<br>
     <small>${plateTime(m.at)} · සටහන් කළේ ${txt(m.by)}${m.to?' · භාරගත් පාර්ශ්වය '+txt(m.to):''}${m.note?' · '+txt(m.note):''}</small></div>`).join('')||'<p>ගනුදෙනු සටහන් නැහැ.</p>'}</div></section>`;
 }
-  // ---- Yard Stock: Low Stock Note + Borrowed Settle (Bank Transfer / Cheque / Cash) + Ledger + Cheque ----
-  window.radsYardLowNote = async (id) => { const note=(document.getElementById('lowNote_'+id)?.value||'').trim(); try{ await commitUpdate('Yard Low Note',(state)=>{ const r=(state.yardStock||[]).find(x=>x.id===id); if(!r) throw Error('ද්‍රව්‍යය හමු වුණේ නැහැ.'); r.lowNote=note; }); alert('✅ සටහන Save වුණා.'); render(); }catch(e){ alert(e.message); } };
-  window.radsYardSettle = async (id, method) => { const item=(cloudData.yardStock||[]).find(i=>i.id===id); if(!item) return alert('ද්‍රව්‍යය හමු වුණේ නැහැ.'); const due=Number(item.balanceDue??item.totalAmount??0); if(due<=0) return alert('මේකේ ගෙවන්න ඉතිරි නෑ.'); const amt=Number(prompt(method+' එකෙන් ගෙවන මුදල Rs (ඉතිරි Rs.'+due.toLocaleString()+')', due)||0); if(!amt||amt<=0) return; const ref=prompt(method==='Cheque'?'Cheque No':'Bank Ref / Slip No (නැත්තන් හිස්ව තියන්න)', '')||''; try{ await commitUpdate('Yard Stock Payment - '+method,(state,person)=>{ const r=(state.yardStock||[]).find(x=>x.id===id); if(!r) throw Error('ද්‍රව්‍යය හමු වුණේ නැහැ.'); r.paidAmount=Number(r.paidAmount||0)+amt; r.balanceDue=Math.max(0, Number(r.balanceDue??r.totalAmount??0)-amt); r.lastPayMethod=method; r.lastPayRef=ref; r.lastPayDate=todayISO(); if(r.balanceDue<=0) r.payStatus='Settled'; (state.yardMovements||[]).unshift({id:'settle-'+Date.now(), itemId:r.id, name:r.name, direction:'settle', amount:amt, balance:r.quantity, unit:r.unit, to:'', note:method+' • '+(ref||'Ref නෑ')+' • ඉතිරි Rs.'+Number(r.balanceDue||0).toLocaleString(), by:person.name, at:Date.now()}); const creditAcc=method==='Cheque'?'Cheque Payable (නිකුත් කළ Cheque)':method==='Bank Transfer'?'Bank (බැංකු ගිණුම)':'Cash (ආදයම්)'; window.radsPushLedger(state,{stockKind:'Yard',itemName:r.name,debitAccount:'Accounts Payable (ණය)',creditAccount:creditAcc,amount:amt,method:method,ref:ref,note:'ආදයම් වලින් ණය ගෙව්වා - '+method,by:person.name}); if(method==='Cheque'&&ref) window.radsPushCheque(state,{kind:'issued',no:ref,party:r.supplier||r.seller||'',amount:amt,date:todayISO(),stockKind:'Yard',itemName:r.name,note:'Yard Stock ණය ගෙවන්න නිකුත් කළ Cheque',by:person.name}); }); alert('✅ Rs.'+amt.toLocaleString()+' ගෙව්වා ('+method+'). '+(Number((cloudData.yardStock||[]).find(x=>x.id===id)?.balanceDue||0)<=0?'ඉවරයි - දැන් "මුදල් පිය වූ" Box එකට ගියා ✅':'තව ඉතිරි Rs.'+Number((cloudData.yardStock||[]).find(x=>x.id===id)?.balanceDue||0).toLocaleString())); render(); }catch(e){ alert(e.message); } };
-  window.radsYardPayToggle = (v) => { const adv=document.getElementById('yardAdvRow'); if(adv) adv.style.display=(v==='Advanced')?'block':'none'; const tot=document.getElementById('yardTotalRow'); if(tot) tot.style.display=(v==='Full')?'none':'block'; };
 window.radsYardForm=(id='',direction='')=>{
   if(!canUpdateStock(ui.user)||busyCounter)return;
   const item=id?cloudData.yardStock?.find(i=>i.id===id):null;
@@ -5435,7 +5075,7 @@ window.radsYardForm=(id='',direction='')=>{
     <label>වර්ගය / අංකය<input name="code" maxlength="30" placeholder="09"></label>
     <label>කාණ්ඩය<select name="category">${YARD_CATEGORIES.map(c=>`<option>${c}</option>`).join('')}</select></label>
     <label>ඒකකය<select name="unit">${YARD_UNITS.map(u=>`<option>${u}</option>`).join('')}</select></label>
-    <label>අඩු තොග සීමාව<input type="number" name="lowAt" min="0" step="0.001" value="0" required></label><label>Supplier / Company Name (සපයන ආයතනය)<input name="supplier" maxlength="80" placeholder="Company Name"></label><label>Supplier Account No<input name="supplierAcc" maxlength="40" placeholder="Acc No (තිබේ නම්)"></label><label>Supplier Contact No<input name="supplierPhone" maxlength="20" placeholder="071..."></label><label>බඩු මිලට දුන් කෙනා (Seller)<input name="seller" maxlength="80" placeholder="බඩු දුන් කෙනාගේ නම"></label><label>බඩු මිලට ගත් දිනය<input name="purchaseDate" type="date" value="${getColomboDate()}"></label><label>බඩු මිලට ගත් වෙලාව<input name="purchaseTime" type="time" value="${window.radsNowTime()}"></label><label>Payment<select name="payStatus" onchange="radsYardPayToggle(this.value)"><option value="Full">Full Payment</option><option value="Borrowed">Borrowed (නයට ගත්තා - සල්ලි දුන්නේ නෑ)</option><option value="Advanced">Advanced (ඇඩ්වාන්ස් දුන්නා)</option></select></label><div id="yardTotalRow" style="display:none"><label>මුළු මුදල Rs (Total Amount)<input name="totalAmount" type="number" min="0" step="0.01" value="0"></label></div><div id="yardAdvRow" style="display:none"><label>Advance මුදල Rs (Advanced නම්)<input name="advanceAmount" type="number" min="0" step="0.01" value="0"></label></div>`}
+    <label>අඩු තොග සීමාව<input type="number" name="lowAt" min="0" step="0.001" value="0" required></label>`}
     <label>${item?'ප්‍රමාණය':'ආරම්භක තොගය'}<input name="quantity" type="number" min="${item?'0.001':'0'}" step="0.001" inputmode="decimal" required></label>
     ${direction==='out'?'<label>භාරගත් Section / කෙනා<input name="to" maxlength="80" required></label>':''}
     <label>සටහන<input name="note" maxlength="160" placeholder="Job අංකය හෝ හේතුව"></label>
@@ -5464,10 +5104,10 @@ window.radsYardForm=(id='',direction='')=>{
           record.quantity=yardBalance(record.quantity,quantity,direction);
         }else{
           if(stock.some(i=>i.name.toLowerCase()===name.toLowerCase()&&i.code.toLowerCase()===code.toLowerCase()))throw Error('මේ නම සහ වර්ග අංකය දැනටමත් තිබෙනවා.');
-          const _pay=values.payStatus||'Full'; const _tot=Number(values.totalAmount||0); const _adv=Number(values.advanceAmount||0); const _paid=_pay==='Full'?_tot:(_pay==='Advanced'?_adv:0); const _due=_pay==='Full'?0:(_pay==='Advanced'?Math.max(0,_tot-_adv):_tot); record={id:request,name,code,category:values.category,unit:values.unit,quantity,lowAt:yardQuantity(values.lowAt,true),supplier:values.supplier?.trim()||'',supplierAcc:values.supplierAcc?.trim()||'',supplierPhone:values.supplierPhone?.trim()||'',seller:values.seller?.trim()||'',purchaseDate:values.purchaseDate||getColomboDate(),purchaseTime:values.purchaseTime||window.radsNowTime(),payStatus:(_pay==='Full'?'Full':(_due<=0?'Settled':_pay)),bonus:Number(values.bonus||0),totalAmount:_tot,advanceAmount:_adv,paidAmount:_paid,balanceDue:_due,lowNote:''};
+          record={id:request,name,code,category:values.category,unit:values.unit,quantity,lowAt:yardQuantity(values.lowAt,true)};
           stock.push(record);
         }
-        if(quantity>0)moves.unshift({id:request,itemId:record.id,name:[record.name,record.code].filter(Boolean).join(' '),direction:direction||'in',amount:quantity,balance:record.quantity,unit:record.unit,to,note:(values.note.trim()+(!item?' • Payment: '+_pay+' • Total Rs.'+_tot.toLocaleString()+' • Advance Rs.'+_adv.toLocaleString()+' • ඉතිරි Rs.'+_due.toLocaleString()+' • Seller: '+(values.seller?.trim()||'-')+' • මිලට ගත්තේ: '+(values.purchaseDate||getColomboDate())+' '+(values.purchaseTime||''):'')).trim(),by:person.name,at:Date.now()}); if(!item){ if(_pay==='Borrowed') window.radsPushLedger(state,{stockKind:'Yard',itemName:record.name,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Accounts Payable (ණය)',amount:_tot,method:'Borrowed',ref:'',note:'නයට බඩු ගත්තා - මුළු මුදල ණයයි',by:person.name}); else if(_pay==='Advanced') window.radsPushLedger(state,{stockKind:'Yard',itemName:record.name,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',creditAccount2:'Accounts Payable (ණය)',amount:_adv,amount2:_due,method:'Advanced',ref:'',note:'Advance දුන්නා - ඉතිරි ණයයි',by:person.name}); else if(_pay==='Full'&&_tot>0) window.radsPushLedger(state,{stockKind:'Yard',itemName:record.name,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',amount:_tot,method:'Full Payment',ref:'',note:'Full Payment කරලා බඩු ගත්තා',by:person.name}); }
+        if(quantity>0)moves.unshift({id:request,itemId:record.id,name:[record.name,record.code].filter(Boolean).join(' '),direction:direction||'in',amount:quantity,balance:record.quantity,unit:record.unit,to,note:values.note.trim(),by:person.name,at:Date.now()});
       });
       review.close();
     }catch(err){form.querySelector('[data-yard-error]').textContent=err.message;submit.disabled=false;}
@@ -5499,29 +5139,26 @@ function groundWhatsApp(businessState) {
   const samila = businessState.staff.find(person => !person.disabled && /\bsamila\b/i.test(person.name));
   return clientPhone(samila?.tel);
 }
-window.radsRound50 = (n) => Math.max(50, Math.round(Number(n||0)/50)*50);
-    window.radsIsSamila = () => /samila/i.test((ui.user||{}).name||'');
-    function renderGroundFlowStock() {
+function renderGroundFlowStock() {
   const items = groundStockRows(cloudData);
   const low = items.filter(groundIsLow);
-  const canEdit = canUpdateStock(ui.user);   const canMoney=window.radsCanSeeJobMoney() || window.radsIsSamila();   const gTot=items.reduce((s,x)=>s+Number(x.totalAmount||0),0);   const gPaid=items.reduce((s,x)=>s+Number(x.paidAmount||0),0);   const gDue=items.reduce((s,x)=>s+Number(x.balanceDue||0),0);
+  const canEdit = canUpdateStock(ui.user);
   return `<section class="max-w-5xl mx-auto p-4 space-y-4">
     <button type="button" class="underline" onclick="setPage('stock')">← Warehouse Stock</button>
     <div class="bg-white rounded-xl border p-4">
-      <h2 class="text-xl font-black">Ground Flow Stock</h2>${window.radsStockAlertBannerHTML()}${(window.radsStockAlertPing(),'')}
+      <h2 class="text-xl font-black">Ground Flow Stock</h2>
       <p class="my-2">අඩු තොග ${low.length} · සියලු ප්‍රමාණ අඩිවලින්</p>
       ${canEdit ? '<button type="button" class="rads-cash-primary" onclick="radsGroundStockChange()">+ Material එකතු කරන්න</button>' : ''}
       ${low.length ? '<button type="button" class="rads-cash-primary ml-2" onclick="radsGroundWhatsApp()">අඩු තොග වාර්තාව Samilaට යවන්න</button>' : ''}
       ${low.length && !groundWhatsApp(cloudData) ? '<p class="mt-2 text-red-700">Samilaගේ Staff Profile එකට WhatsApp අංකය ඇතුළත් කරන්න.</p>' : ''}
-      ${canMoney?`<div class="mt-4 space-y-3"><div class="bg-emerald-50 rounded-xl border-2 border-emerald-500 p-3"><h3 class="font-black text-sm">💰 Ground Stock ආදායම / මුදල් සාරාංශය (Samilaට)</h3><div class="text-xs mt-1 space-y-1"><div class="flex justify-between"><span>මුළු Ground Stock වටිනාකම</span><b>Rs. ${gTot.toLocaleString()}</b></div><div class="flex justify-between"><span>ගෙවලා තියෙන</span><b class="text-emerald-700">Rs. ${gPaid.toLocaleString()}</b></div><div class="flex justify-between"><span>තව ගෙවන්න ඉතිරි</span><b class="text-red-700">Rs. ${gDue.toLocaleString()}</b></div></div></div><div class="bg-amber-50 rounded-xl border-2 border-amber-400 p-3"><h3 class="font-black text-sm">💳 Accountant ට - නයට ගත් Ground Stock (ඉතිරි ගෙවන්න තියෙනවා)</h3>${groundStockRows(cloudData).filter(x=>Number(x.balanceDue||0)>0).map(x=>`<div class="border-t py-2 text-xs"><div class="flex justify-between gap-2"><b>${txt(x.name)}</b><span class="text-red-700 font-bold">ඉතිරි Rs.${Number(x.balanceDue||0).toLocaleString()}</span></div><div class="text-gray-600">Company: ${txt(x.company||'-')} • Seller: ${txt(x.seller||'-')} • මිලට ගත්තේ: ${txt(x.purchaseDate||'-')} ${txt(x.purchaseTime||'')} • මුළු Rs.${Number(x.totalAmount||0).toLocaleString()} • Advance Rs.${Number(x.advanceAmount||0).toLocaleString()} • ගෙවලා Rs.${Number(x.paidAmount||0).toLocaleString()}</div><div class="flex gap-2 mt-1"><button type="button" onclick="radsGroundSettle('${txt(x.id)}','Bank Transfer')" class="bg-blue-600 text-white px-2 py-1 rounded font-bold">🏦 Bank Transfer</button><button type="button" onclick="radsGroundSettle('${txt(x.id)}','Cheque')" class="bg-purple-600 text-white px-2 py-1 rounded font-bold">🧾 Cheque</button><button type="button" onclick="radsGroundSettle('${txt(x.id)}','Cash')" class="bg-emerald-600 text-white px-2 py-1 rounded font-bold">💵 Cash</button></div></div>`).join('')||'<p class="text-xs mt-2">නයට ගත්ත Ground Stock නෑ ✅</p>'}</div><div class="bg-emerald-50 rounded-xl border-2 border-emerald-400 p-3"><h3 class="font-black text-sm">✅ මුදල් පිය වූ Ground Stock</h3>${groundStockRows(cloudData).filter(x=>x.payStatus==='Full'||x.payStatus==='Settled'||x.payStatus==='Full Payment').map(x=>`<div class="border-t py-1 text-xs flex justify-between gap-2"><span><b>${txt(x.name)}</b> • ${txt(x.company||'-')}</span><span class="font-bold text-emerald-700">${x.payStatus==='Settled'?'✅ පියවලා ඉවරයි':'✅ Full Payment'}${Number(x.totalAmount||0)>0?` • Rs.${Number(x.totalAmount||0).toLocaleString()}`:''}</span></div>`).join('')||'<p class="text-xs mt-2">තවම නෑ.</p>'}</div>${window.radsLedgerHTML('Ground')}</div>`:''}
       <label class="block mt-3">Material සොයන්න <input type="search" class="border rounded p-2" data-ground-search></label>
       <div class="overflow-x-auto mt-3"><table class="w-full text-sm text-left">
-        <thead><tr><th>Material</th><th>ඉතිරි අඩි</th><th>අඩු තොග සීමාව</th><th>සීමාවට මදි අඩි</th><th>Company</th>${canMoney?'<th>Payment</th><th>මිලට ගත්තේ</th>':''}<th>ක්‍රියාව</th></tr></thead>
+        <thead><tr><th>Material</th><th>ඉතිරි අඩි</th><th>අඩු තොග සීමාව</th><th>සීමාවට මදි අඩි</th><th>ක්‍රියාව</th></tr></thead>
         <tbody>${items.map(item => `<tr class="border-t" data-ground-item="${txt(item.name)}" data-ground-id="${txt(item.id)}">
           <th scope="row" class="py-2">${txt(item.name)}</th>
           <td>${item.quantity === null ? 'සටහන් කර නැහැ' : yardNumber(item.quantity)} ${groundIsLow(item) ? '<strong class="text-red-700">අඩුයි</strong>' : ''}</td>
           <td>${item.lowAt === null ? '—' : yardNumber(item.lowAt)}</td>
-          <td>${groundIsLow(item) ? yardNumber(groundShortage(item)) : '—'}</td><td>${txt(item.company||'-')}</td>${canMoney?`<td class="text-xs">${item.payStatus==='Full'||item.payStatus==='Full Payment'?'✅ Full':item.payStatus==='Settled'?'✅ Settled':item.payStatus==='Advanced'?'🟡 Advanced':item.payStatus==='Borrowed'?'🔴 Borrowed':'—'}${Number(item.balanceDue||0)>0?`<br><span class="text-red-700 font-bold">ඉතිරි Rs.${Number(item.balanceDue||0).toLocaleString()}</span>`:``}</td><td class="text-xs">${txt(item.purchaseDate||'-')} ${txt(item.purchaseTime||'')}<br>Seller: ${txt(item.seller||'-')}</td>`:''}
+          <td>${groundIsLow(item) ? yardNumber(groundShortage(item)) : '—'}</td>
           <td>${canEdit ? (item.quantity === null ? '<button type="button" class="underline" data-ground-action="setup">ආරම්භක තොගය දාන්න</button>' : '<button type="button" class="underline mr-2" data-ground-action="in">+ ලැබුණා</button><button type="button" class="underline mr-2" data-ground-action="out">− භාවිත කළා</button><button type="button" class="underline mr-2" data-ground-action="adjust">ඉතිරි අඩි වෙනස් කරන්න</button><button type="button" class="underline" data-ground-action="limit">සීමාව වෙනස් කරන්න</button>') : ''}</td>
         </tr>`).join('')}</tbody>
       </table></div></div></section>`;
@@ -5556,27 +5193,21 @@ window.radsGroundStockChange = async (action = 'new', id = '') => {
     const limit = isSetup ? prompt('අඩු තොග සීමාව (අඩි)', '0') : null;
     if (isSetup && limit === null) return;
     const lowAt = isSetup ? yardQuantity(limit, true) : null;
-     const _isBuy=(action==='new'||action==='setup'||action==='in'); let _co=current?.company||'',_seller=current?.seller||'',_pay='Full',_tot=0,_adv=0,_pDate=getColomboDate(),_pTime=window.radsNowTime();
-     if(_isBuy){ _co=prompt('Company Name (සපයන ආයතනය)',_co)||''; _seller=prompt('බඩු මිලට දුන් කෙනා (Seller)',_seller)||''; _pay=(prompt('Payment - Full / Advanced / Borrowed','Full')||'Full').trim(); if(!['Full','Advanced','Borrowed'].includes(_pay))_pay='Full'; _tot=Number(prompt('මුළු මුදල Rs (Total Amount)','0')||0); _adv=_pay==='Advanced'?Number(prompt('Advance මුදල Rs','0')||0):0; _pDate=prompt('බඩු මිලට ගත් දිනය (YYYY-MM-DD)',getColomboDate())||getColomboDate(); _pTime=prompt('බඩු මිලට ගත් වෙලාව (HH:MM)',window.radsNowTime())||window.radsNowTime(); }
-     const _paid=_pay==='Full'?_tot:(_pay==='Advanced'?_adv:0); const _due=_pay==='Full'?0:(_pay==='Advanced'?Math.max(0,_tot-_adv):_tot);
-
     const newId = action === 'new' ? uuid() : id;
     await commitUpdate('Ground Flow Stock · ' + name + ' · ' + action + ' · ' + amount + ' ft', (state, person) => {
       if (!canUpdateStock(person)) throw Error('තොග වෙනස් කිරීමට අවසර නැහැ.');
       const saved = state.groundFlowStock ||= [];
-      const _led=(nm)=>{ if(_pay==='Borrowed') window.radsPushLedger(state,{stockKind:'Ground',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Accounts Payable (ණය)',amount:_tot,method:'Borrowed',ref:'',note:'නයට බඩු ගත්තා - මුළු මුදල ණයයි',by:person.name}); else if(_pay==='Advanced') window.radsPushLedger(state,{stockKind:'Ground',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',creditAccount2:'Accounts Payable (ණය)',amount:_adv,amount2:_due,method:'Advanced',ref:'',note:'Advance දුන්නා - ඉතිරි ණයයි',by:person.name}); else if(_pay==='Full'&&_tot>0) window.radsPushLedger(state,{stockKind:'Ground',itemName:nm,debitAccount:'Stock (අමුද්‍රව්‍ය)',creditAccount:'Cash (ආදයම්)',amount:_tot,method:'Full Payment',ref:'',note:'Full Payment කරලා බඩු ගත්තා',by:person.name}); };
-
       const rows = groundStockRows(state);
       if (action === 'new') {
         if (rows.some(item => item.name.toLowerCase() === name.toLowerCase())) throw Error('මේ Material එක දැනටමත් තිබෙනවා.');
-        saved.push({ id: newId, name, quantity: amount, lowAt, company:_co, seller:_seller, purchaseDate:_pDate, purchaseTime:_pTime, payStatus:(_pay==='Full'?'Full':_pay), totalAmount:_tot, advanceAmount:_adv, paidAmount:_paid, balanceDue:_due, purchases:[{date:_pDate,time:_pTime,company:_co,seller:_seller,pay:_pay,total:_tot,advance:_adv,paid:_paid,due:_due,qty:amount}] }); _led(name);
+        saved.push({ id: newId, name, quantity: amount, lowAt });
         return;
       }
       const item = rows.find(row => row.id === id);
       if (!item) throw Error('Material එක හමු වුණේ නැහැ.');
       if (action === 'setup') {
         if (item.quantity !== null) throw Error('ආරම්භක තොගය දැනටමත් ඇතුළත් කර තිබෙනවා.');
-        saved.push({ ...item, quantity: amount, lowAt, company:_co, seller:_seller, purchaseDate:_pDate, purchaseTime:_pTime, payStatus:(_pay==='Full'?'Full':_pay), totalAmount:_tot, advanceAmount:_adv, paidAmount:_paid, balanceDue:_due, purchases:[{date:_pDate,time:_pTime,company:_co,seller:_seller,pay:_pay,total:_tot,advance:_adv,paid:_paid,due:_due,qty:amount}] }); _led(name);
+        saved.push({ ...item, quantity: amount, lowAt });
         return;
       }
       if (item.quantity === null) throw Error('මුලින් ආරම්භක තොගය දාන්න.');
@@ -5584,7 +5215,6 @@ window.radsGroundStockChange = async (action = 'new', id = '') => {
       else if (action === 'adjust') {
         if (item.quantity !== current.quantity) throw Error('තොගය වෙනස් වී තිබෙනවා. අලුත් ගණන බලලා නැවත උත්සාහ කරන්න.');
         item.quantity = amount;
-      } else if (action === 'in') { item.quantity = yardBalance(item.quantity, amount, action); item.company=_co||item.company||''; item.seller=_seller||item.seller||''; item.purchaseDate=_pDate; item.purchaseTime=_pTime; item.totalAmount=Number(item.totalAmount||0)+_tot; item.advanceAmount=Number(item.advanceAmount||0)+_adv; item.paidAmount=Number(item.paidAmount||0)+_paid; item.balanceDue=Number(item.balanceDue||0)+_due; item.payStatus=item.balanceDue>0?_pay:((item.payStatus==='Borrowed'||item.payStatus==='Advanced'||_pay!=='Full')?'Settled':'Full'); (item.purchases||=[]).unshift({date:_pDate,time:_pTime,company:_co,seller:_seller,pay:_pay,total:_tot,advance:_adv,paid:_paid,due:_due,qty:amount}); _led(name);
       } else item.quantity = yardBalance(item.quantity, amount, action);
     });
   } catch (error) {
@@ -5592,8 +5222,7 @@ window.radsGroundStockChange = async (action = 'new', id = '') => {
   }
 };
 
-window.radsGroundSettle = async (id, method) => { const item=groundStockRows(cloudData).find(i=>i.id===id); if(!item) return alert('Material එක හමු වුණේ නැහැ.'); const due=Number(item.balanceDue||0); if(due<=0) return alert('මේකේ ගෙවන්න ඉතිරි නෑ.'); const amt=Number(prompt(method+' එකෙන් ගෙවන මුදල Rs (ඉතිරි Rs.'+due.toLocaleString()+')', due)||0); if(!amt||amt<=0) return; const ref=prompt(method==='Cheque'?'Cheque No':'Bank Ref / Slip No (නැත්තන් හිස්ව තියන්න)', '')||''; try{ await commitUpdate('Ground Stock Payment - '+method,(s,p)=>{ const rows=groundStockRows(s); const it=rows.find(x=>x.id===id); if(!it) throw Error('Material එක හමු වුණේ නැහැ.'); it.paidAmount=Number(it.paidAmount||0)+amt; it.balanceDue=Math.max(0, Number(it.balanceDue||0)-amt); if(it.balanceDue<=0) it.payStatus='Settled'; const creditAcc=method==='Cheque'?'Cheque Payable (නිකුත් කළ Cheque)':method==='Bank Transfer'?'Bank (බැංකු ගිණුම)':'Cash (ආදයම්)'; window.radsPushLedger(s,{stockKind:'Ground',itemName:it.name,debitAccount:'Accounts Payable (ණය)',creditAccount:creditAcc,amount:amt,method:method,ref:ref,note:'ආදයම් වලින් ණය ගෙව්වා - '+method,by:p.name}); if(method==='Cheque'&&ref) window.radsPushCheque(s,{kind:'issued',no:ref,party:it.company||it.seller||'',amount:amt,date:todayISO(),stockKind:'Ground',itemName:it.name,note:'Ground Stock ණය ගෙවන්න නිකුත් කළ Cheque',by:p.name}); }); alert('✅ Rs.'+amt.toLocaleString()+' ගෙව්වා ('+method+').'); render(); }catch(e){ alert(e.message); } };
-  const oldRender = render;
+const oldRender = render;
 render = function(){
   oldRender();
   if(!ui.user)return;
@@ -5723,10 +5352,10 @@ render = function(){
       <label>අකුරු 2–3<input id="rads-plate-prefix" maxlength="3" autocapitalize="characters" placeholder="AWB" value="${txt(vehicle.prefix)}"></label>
       <label>අංක 4<input id="rads-plate-number" maxlength="4" inputmode="numeric" placeholder="2020" value="${txt(vehicle.number)}"></label>
       <label>Plate මිල (Rs.)<input id="rads-plate-price" type="number" min="0.01" step="0.01" value="${plate.price||''}"></label>
-      <label>භාරදීමට පැය<input id="rads-plate-hours" type="number" min="0.01" max="8760" step="0.01" value="${txt(d.plateHours)}" placeholder="උදා: 2"></label></div>`:''}<label><input type="checkbox" id="rads-job"${d.createJob?' checked':''}> Creat Job</label>
+      <label>භාරදීමට පැය<input id="rads-plate-hours" type="number" min="0.01" max="8760" step="0.01" value="${txt(d.plateHours)}" placeholder="උදා: 2"></label></div>`:''}<label><input type="checkbox" id="rads-job"${d.createJob?' checked':''}> Bill එකට Job එකක් සාදන්න</label>
       <div class="rads-reason-only-box">
         <label class="text-xs font-black"><input type="checkbox" id="rads-reason-only"${d.reasonOnly?' checked':''}> Without item</label>
-        <div id="rads-reason-box" style="display:${d.reasonOnly?'block':'none'};margin-top:4px" class="grid sm:grid-cols-2 gap-1">
+        <div id="rads-reason-box" style="display:${d.reasonOnly?'block':'none'};margin-top:8px" class="grid sm:grid-cols-2 gap-2">
           <label class="text-xs font-bold sm:col-span-2">💰 Without Item එකේ Cashier - මේ සල්ලි යන Cashier එක<select id="rads-reason-cashier" class="w-full border rounded px-2 py-1.5 text-xs font-black bg-amber-50"><option value="Ground" ${(d.reasonFloor||d.floor||'Ground')==='Ground'?'selected':''}>GROUND</option><option value="Upper" ${(d.reasonFloor||d.floor||'Ground')==='Upper'?'selected':''}>UPPER A</option><option value="Counter3" ${(d.reasonFloor||d.floor||'Ground')==='Counter3'?'selected':''}>UPPER B</option></select></label>
           <label class="text-xs font-bold">හේතුව (Reason) *<input id="rads-reason-text" type="text" placeholder="උදා: පරණ Bill එකක ඉතිරිය / Advance / Donation / වෙනත් ගෙවීම" value="${txt(d.reasonText||'')}" class="w-full border rounded px-2 py-1.5 text-xs font-bold bg-white"></label>
           <label class="text-xs font-bold">Amount (Rs.) *<input id="rads-reason-amount" type="number" min="0.01" step="0.01" placeholder="උදා: 5000" value="${d.reasonAmount||''}" class="w-full border rounded px-2 py-1.5 text-xs font-bold bg-white"></label>
