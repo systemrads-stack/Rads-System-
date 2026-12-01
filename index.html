@@ -2003,7 +2003,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'plates', icon: '🚘', label: 'Number Plate', allow: isBillingRole() },
       { id: 'sales', icon: '📈', label: 'ආදායම් වාර්තා', allow: isBillingRole() },
       { id: 'guide', icon: '📖', label: 'සිංහල භාවිතය', allow: true },
-      { id: 'profile', icon: '👤', label: 'My Profile', allow: true }
+      { id: 'profile', icon: '👤', label: 'My Profile', allow: true },
+       { id: 'codes', icon: '🔤', label: 'Section Codes', allow: true }
     ].filter(n => n.allow);
   }
 
@@ -2040,10 +2041,98 @@ window.withdrawMyTeaMoney = async (staffId) => {
     render();
   };
 
+
+  // ===== SECTION CODES: හැම Page / Section / Tab එකටම එක Code එකක් (A..Z, AA, AB...) =====
+  // අවුලක් තියෙන තැනේ Code එක කිව්වොත් ඒ තැන හරියටම දැනගන්න පුළුවන්.
+  // අලුත් Section එකක් එකතු කරනවා නම් මේ List එකට එකතු කරන්න - Code එක Auto හැදෙනවා.
+  const SECTION_LIST = [
+   {key:'dashboard', page:'dashboard', name:'Dashboard', where:'Menu → Dashboard'},
+   {key:'newbill', page:'newbill', name:'New Bill', where:'Menu → New Bill'},
+   {key:'cashier', page:'cashier', name:'Cashier', where:'Menu → Cashier'},
+   {key:'cashier-home', page:'cashier', tab:'home', name:'Cashier — Home', where:'Cashier → Home Tab'},
+   {key:'cashier-expense', page:'cashier', tab:'expense', name:'Cashier — Expense', where:'Cashier → Expense Tab'},
+   {key:'cashier-bbd', page:'cashier', tab:'bbd', name:'Cashier — BBD', where:'Cashier → BBD Tab'},
+   {key:'jobs', page:'jobs', name:'Jobs & Bank', where:'Menu → Jobs & Bank'},
+   {key:'printqueue', page:'printqueue', name:'Print Queue', where:'Menu → Print Queue'},
+   {key:'quotation', page:'quotation', name:'Quotation', where:'Menu → Quotation'},
+   {key:'tea', page:'tea', name:'Tea & Leaves', where:'Menu → Tea & Leaves'},
+   {key:'stock', page:'stock', name:'Stock Alert (Our Stock)', where:'Menu → Stock Alert'},
+   {key:'groundflow', page:'ground-flow-stock', name:'Ground Flow Stock', where:'Menu → Ground Flow Stock'},
+   {key:'bookings', page:'bookings', name:'Sticker & Fixing', where:'Menu → Sticker & Fixing'},
+   {key:'rates', page:'rates', name:'Rate Card', where:'Menu → Rate Card'},
+   {key:'pending', page:'pending', name:'Pending Bills', where:'Menu → Pending Bills'},
+   {key:'payroll', page:'payroll', name:'Payroll & OT', where:'Menu → Payroll & OT'},
+   {key:'leave', page:'leave', name:'Leave Roster', where:'Menu → Leave Roster'},
+   {key:'messages', page:'messages', name:'Team Chat & WA', where:'Menu → Team Chat & WA'},
+   {key:'report', page:'report', name:'Daily Report', where:'Menu → Reports'},
+   {key:'report-income', page:'report', name:'Daily Report — 1. සල්ලි ආපු විදිය', where:'Reports → 1. Income'},
+   {key:'report-expenses', page:'report', name:'Daily Report — 2. වියදම් ලැයිස්තුව (2A)', where:'Reports → 2. Expenses List'},
+   {key:'report-tea', page:'report', name:'Daily Report — 2C. තේ සල්ලි', where:'Reports → 2C Tea Money'},
+   {key:'report-cashierwise', page:'report', name:'Daily Report — 2B. Cashier Wise', where:'Reports → 2B Cashier Wise'},
+   {key:'report-summary', page:'report', name:'Daily Report — 3. Summary Totals', where:'Reports → 3. Summary'},
+   {key:'report-monthly', page:'report', name:'Daily Report — Monthly Report', where:'Reports → Monthly Report'},
+   {key:'report-backup', page:'report', name:'Daily Report — 6-Month Backup', where:'Reports → 6-Month Backup'},
+   {key:'yard', page:'yard', name:'Yard Stock', where:'Menu → Yard Stock'},
+   {key:'plates', page:'plates', name:'Number Plate', where:'Menu → Number Plate'},
+   {key:'sales', page:'sales', name:'ආදායම් වාර්තා', where:'Menu → ආදායම් වාර්තා'},
+   {key:'guide', page:'guide', name:'සිංහල භාවිතය (Guide)', where:'Menu → සිංහල භාවිතය'},
+   {key:'profile', page:'profile', name:'My Profile', where:'Menu → My Profile'},
+   {key:'branding', page:null, name:'Company Branding', where:'Top Bar → 🏢'},
+   {key:'extraitems', page:null, name:'Extra Items - Code', where:'Top Bar → 📦'},
+   {key:'ratecalc', page:null, name:'Rate Calculator', where:'Top Bar → 📐'},
+   {key:'chit', page:null, name:'Send Chit', where:'Top Bar → 📋'},
+   {key:'notifications', page:null, name:'Notifications', where:'Top Bar → 🔔'},
+   {key:'tv', page:null, name:'TV / Monitor System', where:'Top Bar → 📺 TV'},
+   {key:'newbill-form', page:'newbill', name:'New Bill — Bill Form', where:'New Bill → Items + Bill Form'},
+   {key:'newbill-receipt', page:'newbill', name:'New Bill — Receipt / Preview', where:'New Bill → Receipt'},
+   {key:'jobs-bank', page:'jobs', name:'Jobs — Job Bank', where:'Jobs & Bank → Job Bank'},
+   {key:'stock-our', page:'stock', name:'Stock — Our Stock', where:'Stock → Our Stock'},
+   {key:'stock-yard', page:'stock', name:'Stock — Yard Stock', where:'Stock → Yard Stock'},
+   {key:'tea-purse', page:'tea', name:'Tea — Tea Purse', where:'Tea & Leaves → Purse'},
+   {key:'plates-orders', page:'plates', name:'Number Plate — Plate Orders', where:'Number Plate → Orders'},
+   {key:'sales-monthly', page:'sales', name:'Sales — Monthly Report', where:'ආදායම් වාර්තා → Monthly'},
+   {key:'codes', page:'codes', name:'Section Codes (මේ Page එක)', where:'Menu → Section Codes'},
+  ];
+  function secCode(i){ let n=i,s=''; do{ s=String.fromCharCode(65+(n%26))+s; n=Math.floor(n/26)-1; }while(n>=0); return s; }
+  function secByKey(key){ const i=SECTION_LIST.findIndex(e=>e.key===key); return i<0?{code:'?',name:key}: {...SECTION_LIST[i], code:secCode(i)}; }
+  function secChip(code){ return `<span class="inline-block bg-black text-amber-300 px-1.5 py-0.5 rounded text-[10px] font-black align-middle">🔤 ${code}</span>`; }
+  // List එකේ නැති අලුත් Page / Tab එකක් ආවොත් Auto Code එකක් දෙනවා (AU, AV, AV...).
+  const DYNAMIC_SECTIONS = [];
+  function dynamicEntry(key, name){
+    let e = DYNAMIC_SECTIONS.find(d=>d.key===key);
+    if (!e) { e = {key, name, where:'🆕 අලුතෙන් ඇඩ් වුණු Section — Auto Code'}; DYNAMIC_SECTIONS.push(e); }
+    return {...e, code: secCode(SECTION_LIST.length + DYNAMIC_SECTIONS.indexOf(e))};
+  }
+  function currentSectionEntry(){
+    const tab = ui.page==='cashier' ? (ui.cashierTab||'home') : null;
+    const byTab = tab ? SECTION_LIST.find(e=>e.page===ui.page && e.tab===tab) : null;
+    if (byTab) return {...byTab, code: secCode(SECTION_LIST.indexOf(byTab))};
+    const byPage = SECTION_LIST.find(e=>e.page===ui.page && !e.tab);
+    if (byPage) return {...byPage, code: secCode(SECTION_LIST.indexOf(byPage))};
+    // List එකේ නැති අලුත් Page / Tab එකක් නම් Auto Code එකක් දෙනවා.
+    const pretty = String(ui.page||'').replace(/[-_]/g,' ').replace(/\b\w/g,c=>c.toUpperCase()) || 'New Section';
+    return dynamicEntry('page:'+ui.page+(tab?':'+tab:''), tab ? pretty+' — '+tab : pretty);
+  }
+  function renderSectionCodes(){
+    const q = String(ui.codesQuery||'').toLowerCase();
+    const rows = SECTION_LIST.map((e,i)=>({...e, code: secCode(i)})).filter(e => !q || e.name.toLowerCase().includes(q) || e.code.toLowerCase()===q || (e.where||'').toLowerCase().includes(q));
+    return `<div class="max-w-4xl mx-auto p-4 space-y-3">
+      <h2 class="font-black text-base">🔤 Section Codes — හැම Section එකකම Code එක</h2>
+      <p class="text-xs text-gray-600">System එකේ කොහේ හරි අවුලක් තිබ්බොත්, ඒ තැනේ උඩින් / Heading එකේ තියෙන <b>Code එක</b> කියන්න. උදා: <b>"${secByKey('report').code} එකේ Balance එක වැරදියි"</b> කිව්වොත් Daily Report එක කියලා දැනගන්නවා. <b>"${secByKey('report-tea').code} එකේ තේ ගාන වැරදියි"</b> කිව්වොත් 2C Tea Box එක.</p>
+      <input value="${txt(ui.codesQuery||'')}" oninput="ui.codesQuery=this.value; render();" placeholder="Search: නම / Code (උදා: Tea / Cashier)" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <div class="bg-white rounded-2xl shadow border divide-y">
+        ${rows.map(e=>`<div class="flex items-center gap-3 px-3 py-2"><span class="bg-black text-amber-300 px-2.5 py-1 rounded-lg text-sm font-black min-w-[52px] text-center">🔤 ${e.code}</span><div class="flex-1"><div class="font-bold text-sm">${txt(e.name)}</div><div class="text-[11px] text-gray-500">${txt(e.where)}</div></div>${e.page?`<button onclick="setPage('${e.page}')" class="bg-blue-600 text-white px-2 py-1 rounded-lg text-[11px] font-bold">Open →</button>`:''}</div>`).join('')}
+      </div>
+      ${DYNAMIC_SECTIONS.length?`<h3 class="font-black text-sm pt-2">🆕 අලුතෙන් ඇඩ් වුණු Sections (Auto Code)</h3><div class="bg-amber-50 rounded-2xl shadow border divide-y">${DYNAMIC_SECTIONS.map((e,i)=>`<div class="flex items-center gap-3 px-3 py-2"><span class="bg-black text-amber-300 px-2.5 py-1 rounded-lg text-sm font-black min-w-[52px] text-center">🔤 ${secCode(SECTION_LIST.length+i)}</span><div class="flex-1"><div class="font-bold text-sm">${txt(e.name)}</div><div class="text-[11px] text-gray-500">${txt(e.where)}</div></div></div>`).join('')}</div>`:''}
+      <p class="text-[11px] text-gray-500">Code ${SECTION_LIST.length + DYNAMIC_SECTIONS.length}ක් තියෙනවා — A → ${secCode(SECTION_LIST.length + DYNAMIC_SECTIONS.length - 1)}.</p>
+    </div>`;
+  }
+
   function renderTopBarAndAlerts() {
     const u = ui.user;
     const pendingPrintsCount = (cloudData.printQueue || []).filter(p => p.status === 'Pending Print').length;
     const alerts = getActiveAlerts().filter(alert=>!closedTopAlerts.has(JSON.stringify([u.id,todayISO(),alert.key])));
+     const sec = currentSectionEntry();
 
     return `
       <div class="brand-header text-white shadow-lg sticky top-0 z-40">
@@ -2057,6 +2146,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   <span class="text-white">ROSHAN</span><span class="text-red-300">ADVERTISING</span>
                 </div>
                 <div class="text-[10px] text-gray-300 mt-0.5">${u.id} • ${u.name} (${u.role})</div>
+                <div class="mt-0.5"><button onclick="setPage('codes')" title="Section Codes බලන්න - අවුලක් තියෙන තැනේ Code එක කියන්න" class="bg-amber-400 text-black px-1.5 py-0.5 rounded text-[10px] font-black">📍 Section: ${sec.code} · ${sec.name}</button></div>
               </div>
             </div>
           </div>
@@ -3358,7 +3448,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
         </div>
         </div>
         <div class="bg-amber-50 border-2 border-amber-400 p-4 rounded-2xl space-y-2">
-          <h3 class="font-black text-sm">📕 6-MONTH BACKUP - BILL BOOK (PDF) + DATA 0</h3>
+          <h3 class="font-black text-sm">${secChip(secByKey('report-backup').code)} 📕 6-MONTH BACKUP - BILL BOOK (PDF) + DATA 0</h3>
           <p class="text-xs text-gray-700">දවසට දත්ත එකතු වෙනකොට System එක බර වෙනවා. ඒ නිසා <b>මාස 6න් 6ට</b> - <b>Jun 30</b> සහ <b>Dec 31</b> - මේකෙන් Backup අරන් Data 0 කරන්න. <b>Dec 31</b> Backup ගත්තම <b>Jan 01 ඉදන් 0</b> ඉදන්, <b>Jun 30</b> Backup ගත්තම <b>Jul 01 ඉදන් 0</b> ඉදන් පටන් ගන්නවා.</p>
           <p class="text-xs">Bills: <b>${(cloudData.bills||[]).length}</b> | Staff / Rate Card / Customers නැති වෙන්නේ නෑ. Bills, Expenses, Bank Transfers විතරක් 0 වෙනවා.</p>
           ${(getColomboDate().endsWith('12-31')||getColomboDate().endsWith('06-30'))?`<p class="text-xs font-black text-red-700">⚠️ අද ${getColomboDate().endsWith('12-31')?'Dec 31 - වසර අවසානය!':'Jun 30 - මාස 6 අවසානය!'} අදම Backup අරගෙන Data 0 කරන්න.</p>`:''}
@@ -3379,7 +3469,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           </div>
 
           <div>
-            <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">1. සල්ලි ආපු විදිය (DETAILED INCOME — BILLS & TRANSFERS)</h3>
+            <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">${secChip(secByKey('report-income').code)} 1. සල්ලි ආපු විදිය (DETAILED INCOME — BILLS & TRANSFERS)</h3>
             <table class="w-full border-collapse text-[11px]">
               <tr class="border-b font-bold"><th class="p-1 text-left">Bill/Ref</th><th class="p-1 text-left">Customer & Items</th><th class="p-1 text-left">Mode</th><th class="p-1 text-right">Total</th><th class="p-1 text-right">Received</th><th class="p-1 text-right">Due</th></tr>
               ${todayBills.map(b => `<tr class="border-b"><td class="p-1 font-bold">${b.id}</td><td class="p-1">${txt(b.customer)} (${txt(b.items.map(i=>i.name).join(', '))})</td><td class="p-1">${b.payMethod||'Cash'}</td><td class="p-1 text-right">Rs.${b.total}</td><td class="p-1 text-right font-bold text-green-700">Rs.${(b.advance||0)+(b.bankPaid||0)}</td><td class="p-1 text-right text-red-700">Rs.${b.balance}</td></tr>`).join('')}
@@ -3388,7 +3478,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           </div>
 
           <div>
-            <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">2. වියදම් වුණු විදිය (DETAILED EXPENSES & TEA DEDUCTIONS)</h3>
+            <h3 class="font-black text-xs bg-gray-100 p-1.5 mb-1">${secChip(secByKey('report-expenses').code)} 2. වියදම් වුණු විදිය (DETAILED EXPENSES & TEA DEDUCTIONS)</h3>
             <table class="w-full border-collapse text-[11px]">
               <tr class="border-b font-bold"><th class="p-1 text-left">Reason / Purpose</th><th class="p-1 text-left">Person</th><th class="p-1 text-left">Register</th><th class="p-1 text-right">Amount</th></tr>
               ${todayExpenses.map(e => `<tr class="border-b"><td class="p-1 font-bold">${e.reason}</td><td class="p-1">${e.person}</td><td class="p-1">${e.floor}</td><td class="p-1 text-right font-bold text-red-700">Rs.${e.amount}</td></tr>`).join('')}
@@ -3397,7 +3487,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           </div>
 
           <div class="bg-amber-50 p-3 rounded-xl border border-amber-300 space-y-1">
-            <h3 class="font-black text-xs mb-1">2C. ☕ තේ සල්ලි (TEA MONEY)</h3>
+            <h3 class="font-black text-xs mb-1">${secChip(secByKey('report-tea').code)} 2C. ☕ තේ සල්ලි (TEA MONEY)</h3>
             <div class="flex justify-between"><span>👥 අද ආපු අය (තේ ගත්ත අය):</span><b>${teaPresent.length} දෙනෙක්</b></div>
             <div class="text-[11px] text-gray-600">${teaPresent.map(s => txt(s.name)).join(', ') || '—'}</div>
             <div class="flex justify-between"><span>💸 අද තේ වියදම (Rs. 100 × ${teaPresent.length}):</span><b class="text-red-700">Rs. ${teaExpenseToday.toLocaleString()}</b></div>
@@ -3406,7 +3496,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             <div class="flex justify-between"><span>👛 Purse එකේ දැන් තියෙන ගාන:</span><b>Rs. ${Number(cloudData.teaPurse || 0).toLocaleString()}</b></div>
           </div>
           <div class="bg-white p-3 rounded-xl border space-y-1">
-            <h3 class="font-black text-xs mb-1">2B. CASHIER WISE - 6PM REPORT (Cashier 01 / 02 / 03 වෙන් වෙන් වශයෙන්)</h3>
+            <h3 class="font-black text-xs mb-1">${secChip(secByKey('report-cashierwise').code)} 2B. CASHIER WISE - 6PM REPORT (Cashier 01 / 02 / 03 වෙන් වෙන් වශයෙන්)</h3>
             <table class="w-full border-collapse text-[11px]">
               <tr class="border-b font-bold"><th class="p-1 text-left">Cashier</th><th class="p-1 text-right">Today Income</th><th class="p-1 text-right">Today Expenses</th><th class="p-1 text-right">Balance</th></tr>
               ${['Ground','Upper','Counter3'].map(f=>{
@@ -3421,7 +3511,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           </div>
 
           <div class="bg-gray-50 p-3 rounded-xl border space-y-1">
-            <h3 class="font-black text-xs mb-1">3. SUMMARY TOTALS (අවසාන ශේෂයන්)</h3>
+            <h3 class="font-black text-xs mb-1">${secChip(secByKey('report-summary').code)} 3. SUMMARY TOTALS (අවසාන ශේෂයන්)</h3>
             <div class="bg-white border rounded-xl p-2"><div class="flex justify-between text-xs font-bold"><span>🎯 අද Target: Rs. ${(window.radsDailyTarget||50000).toLocaleString()}</span><span>අද Income: Rs. ${bals.todayCashIncome.toLocaleString()} (${Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100)}%)</span></div><div class="w-full bg-gray-200 rounded-full h-3 mt-1"><div class="bg-emerald-500 h-3 rounded-full" style="width:${Math.min(100, Math.round(bals.todayCashIncome/(window.radsDailyTarget||50000)*100))}%"></div></div></div>
             <div class="flex justify-between"><span>Today Cash Received:</span><b>Rs. ${bals.todayCashIncome}</b></div>
             <div class="flex justify-between"><span>Today Bank Transfers Received:</span><b>Rs. ${bals.todayBankIncome}</b></div>
@@ -3637,6 +3727,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       case 'plates': body = isBillingRole()?renderPlateOrders():renderDashboard(); break;
       case 'sales': body = isBillingRole()?renderSalesReport():renderDashboard(); break;
       case 'guide': body = renderAppGuide(); break;
+       case 'codes': body = renderSectionCodes(); break;
       case 'cashier': body = renderCashierHome(); break;
       case 'jobs': body = renderJobs(); break;
       case 'printqueue': body = renderPrintQueue(); break;
