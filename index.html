@@ -3538,13 +3538,14 @@ window.withdrawMyTeaMoney = async (staffId) => {
           <div class="bg-white p-3 rounded-xl border space-y-1">
             <h3 class="font-black text-xs mb-1">${subChip('report','cashierwise')} 2B. CASHIER WISE - 6PM REPORT (Cashier 01 / 02 / 03 වෙන් වෙන් වශයෙන්)</h3>
             <table class="w-full border-collapse text-[11px]">
-              <tr class="border-b font-bold"><th class="p-1 text-left">Cashier</th><th class="p-1 text-right">Today Income</th><th class="p-1 text-right">Today Expenses</th><th class="p-1 text-right">Balance</th></tr>
+              <tr class="border-b font-bold"><th class="p-1 text-left">Cashier</th><th class="p-1 text-right">Today Income</th><th class="p-1 text-right">Today Expenses</th><th class="p-1 text-right">Tea (2C)</th><th class="p-1 text-right">Balance</th></tr>
               ${['Ground','Upper','Counter3'].map(f=>{
                 const label = f==='Ground'?'Cashier 01 - Ground':f==='Upper'?'Cashier 02 - Upper A':'Cashier 03 - Upper B';
                 const inc = paymentRows(cloudData).filter(pr=>pr.date===today && normalizeFloor(pr.floor||pr.cashierFloor||'')===f).reduce((s,pr)=>s+Number(pr.amount||0),0);
                 const exp = (cloudData.extraWorks||[]).filter(e=>e.date===today && !e.voidDetails && normalizeFloor(e.floor)===f).reduce((s,e)=>s+Number(e.amount||0),0);
-                const bal = inc - exp; /* FIX: Balance = Today Income - Today Expenses (Cashier Wise Table එකේම ගණන්) */
-                return `<tr class="border-b"><td class="p-1 font-bold">${label}</td><td class="p-1 text-right text-green-700 font-bold">Rs.${inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs.${exp.toLocaleString()}</td><td class="p-1 text-right font-black">Rs.${bal.toLocaleString()}</td></tr>`;
+                const tea = (cloudData.teaTransfers||[]).filter(x=>x.date===today && !x.voidDetails && normalizeFloor(x.floor)===f).reduce((s,x)=>s+Number(x.amount||0),0) + (f==='Upper' ? teaPendingToday : 0);
+                const bal = inc - exp - tea;
+                return `<tr class="border-b"><td class="p-1 font-bold">${label}</td><td class="p-1 text-right text-green-700 font-bold">Rs.${inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs.${exp.toLocaleString()}</td><td class="p-1 text-right text-amber-700">Rs.${tea.toLocaleString()}</td><td class="p-1 text-right font-black">Rs.${bal.toLocaleString()}</td></tr>`;
               }).join('')}
             </table>
             <p class="text-[10px] text-gray-500">Cashier 03 = Upper B (Counter3) - වෙන් වශයෙන් පෙන්වයි.</p>
@@ -3557,9 +3558,10 @@ window.withdrawMyTeaMoney = async (staffId) => {
               ${['Ground','Upper','Counter3'].map(f=>{
                 const inc = paymentRows(cloudData).filter(pr=>pr.date===today && normalizeFloor(pr.floor||pr.cashierFloor||'')===f).reduce((s,pr)=>s+Number(pr.amount||0),0);
                 const exp = (cloudData.extraWorks||[]).filter(e=>e.date===today && !e.voidDetails && normalizeFloor(e.floor)===f).reduce((s,e)=>s+Number(e.amount||0),0);
-                const bal = inc - exp;
+                const tea = (cloudData.teaTransfers||[]).filter(x=>x.date===today && !x.voidDetails && normalizeFloor(x.floor)===f).reduce((s,x)=>s+Number(x.amount||0),0) + (f==='Upper' ? teaPendingToday : 0);
+                const bal = inc - exp - tea;
                 const label = f==='Ground'?'Ground':f==='Upper'?'Upper A':'Upper B';
-                return `<div class="flex justify-between text-[11px]"><span>${label}</span><span>ආදායම් Rs. ${inc.toLocaleString()} · ශේෂය Rs. ${bal.toLocaleString()}</span></div>`;
+                return `<div class="flex justify-between text-[11px]"><span>${label}</span><span>ආදායම් Rs. ${inc.toLocaleString()} · වියදම් Rs. ${exp.toLocaleString()} · තේ (2C) Rs. ${tea.toLocaleString()} · ශේෂය Rs. ${bal.toLocaleString()}</span></div>`;
               }).join('')}
             </div>
             <div class="bg-violet-50 border border-violet-300 rounded-xl p-2 space-y-1">
