@@ -1459,9 +1459,6 @@
   const cumOthers = Object.keys(cashierFloors()).filter(f=>f!==floor).map(f=>cashierFloors()[f]+': Rs. '+currency(cashierBalanceUpTo(cloudData, f, expDate))).join(' | ');
   if(!confirm(`${cashierFloors()[floor]} -> ${person} | Rs. ${currency(amount)}`+String.fromCharCode(10)+`${fullReason}`+String.fromCharCode(10)+`දිනය: ${expDate}`+String.fromCharCode(10)+`${cashierFloors()[floor]} එකේ ${expDate} වෙනකන් එකතු වෙච්ච ඉතිරිය: Rs. ${currency(cumBal)}`+String.fromCharCode(10)+`වෙන Registers: ${cumOthers}`+String.fromCharCode(10)+`Save කරන්නද?`))return;
   if(cumBal<amount && !confirm(`WARNING: ගණනින් පෙන්නන්නේ ${cashierFloors()[floor]} එකේ Rs. ${currency(cumBal)} යි, දාන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම Save කරන්නද?`))return;
-${fullReason}
-දිනය: ${expDate}
-Save කරන්නද?`))return;
   try{
     const id=uuid(),date=expDate;
     await commitUpdate('Cashier expense',(s,p)=>{
@@ -4412,7 +4409,9 @@ window.addExtraWork = async (tag='') => {
   const floor=ui.selectedCashierFloor;
   const kind=tag==='Family withdrawal'?'withdrawal':'expense';
   if(!Number.isFinite(amount)||amount<=0||!person)return alert('නම සහ මුදල පරීක්ෂා කරන්න.');
-  if(!confirm(`${cashierFloors()[floor]} → ${person} · Rs. ${currency(amount)}?`))return;
+  const cumBalCM2 = cashierBalanceUpTo(cloudData, floor, todayISO());
+  if(!confirm(`${cashierFloors()[floor]} → ${person} · Rs. ${currency(amount)}?`+String.fromCharCode(10)+`${cashierFloors()[floor]} එකේ එකතු වෙච්ච ඉතිරිය: Rs. ${currency(cumBalCM2)}`))return;
+  if(cumBalCM2<amount && !confirm(`WARNING: ගණනින් Rs. ${currency(cumBalCM2)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම Save කරන්නද?`))return;
   try{
     const id=uuid(),date=todayISO();
     await commitUpdate('Cash movement',(s,p)=>{
@@ -4781,11 +4780,9 @@ window.radsIssuePetty=async function(){
   const amount=pettyAmount(prompt('ලබා දුන් මුදල (Rs.)'));
   if(!Number.isFinite(amount)||amount<=0)return alert('වලංගු මුදලක් දාන්න.');
   const floor=ui.selectedCashierFloor;
-      const cumBalCM = cashierBalanceUpTo(cloudData, floor, todayISO());
       const cumBalPetty = cashierBalanceUpTo(cloudData, floor, todayISO());
   if(!confirm(`${cashierFloors()[floor]} -> ${person} | Rs. ${currency(amount)} නිකුත් කරන්නද?`+String.fromCharCode(10)+`${cashierFloors()[floor]} එකේ එකතු වෙච්ච ඉතිරිය: Rs. ${currency(cumBalPetty)}`))return;
   if(cumBalPetty<amount && !confirm(`WARNING: ගණනින් Rs. ${currency(cumBalPetty)} යි, නිකුත් කරන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම කරන්නද?`))return;
-    if(cumBalCM<amount && !confirm(`WARNING: ගණනින් Rs. ${currency(cumBalCM)} යි, දාන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම Save කරන්නද?`))return;
   const id=uuid();
   try {
     await commitUpdate('Petty cash advance issued',(s,p)=>{
