@@ -1455,7 +1455,10 @@
   const fullReason = cat + (reason ? ' - ' + reason : '') + (note ? ' (' + note + ')' : '');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(expDate)||expDate>todayISO())return alert('අද හෝ කලින් දිනයක් තෝරන්න — අනාගත දිනයකට වියදම් දාන්න බැහැ.');
   if(!Number.isFinite(amount)||amount<=0||!person||!reason)return alert('කවුද / වියදම / Amount පරීක්ෂා කරන්න.');
-  if(!confirm(`${cashierFloors()[floor]} → ${person} · Rs. ${currency(amount)}
+    const cumBal = cashierBalanceUpTo(cloudData, floor, expDate);
+  const cumOthers = Object.keys(cashierFloors()).filter(f=>f!==floor).map(f=>cashierFloors()[f]+': Rs. '+currency(cashierBalanceUpTo(cloudData, f, expDate))).join(' | ');
+  if(!confirm(`${cashierFloors()[floor]} -> ${person} | Rs. ${currency(amount)}`+String.fromCharCode(10)+`${fullReason}`+String.fromCharCode(10)+`දිනය: ${expDate}`+String.fromCharCode(10)+`${cashierFloors()[floor]} එකේ ${expDate} වෙනකන් එකතු වෙච්ච ඉතිරිය: Rs. ${currency(cumBal)}`+String.fromCharCode(10)+`වෙන Registers: ${cumOthers}`+String.fromCharCode(10)+`Save කරන්නද?`))return;
+  if(cumBal<amount && !confirm(`WARNING: ගණනින් පෙන්නන්නේ ${cashierFloors()[floor]} එකේ Rs. ${currency(cumBal)} යි, දාන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම Save කරන්නද?`))return;
 ${fullReason}
 දිනය: ${expDate}
 Save කරන්නද?`))return;
@@ -1463,7 +1466,7 @@ Save කරන්නද?`))return;
     const id=uuid(),date=expDate;
     await commitUpdate('Cashier expense',(s,p)=>{
       if(!isManagerOrCashier(p))throw Error('Cashier access අවශ්‍යයි.');
-      if(calcCashierBalances(date,s)[floor]<amount)throw Error('ඒ දිනයේ ('+date+') '+cashierFloors()[floor]+' එකේ  ප්‍රමාණවත් මුදල් නැහැ.');
+      // FULL FIX: Balance එක නිසා Expense එකක් කවදාවත් Block කරන්නේ නැහැ — උඩ Warning Confirm එකෙන් තීරණය වෙනවා.
       (s.extraWorks||=[]).unshift({id,date,floor,person,reason:fullReason,amount,kind,by:p.name});
     });
     playSoundEffect('cashOut');
@@ -1499,8 +1502,8 @@ window.radsBBDAllocate = async (fromReminder=false) => {
    floor = normalizeFloor(floor);
    // BBD අඩු වෙන්නේ Upper A / Upper B මගින් විතරයි - Ground / වෙන එකක් ආවොත් Upper A ට දානවා.
    if (floor !== 'Upper' && floor !== 'Counter3') floor = 'Upper';
-  const avail=calcCashierBalances()[floor]||0;
-  if(avail<1000){
+  const avail=cashierBalanceUpTo(cloudData, floor, todayISO()); // FULL FIX: අද විතරක් නෙවෙයි, එකතු වෙච්ච ඉතිරිය
+  if(false && avail<1000){
     if(confirm(`⚠️ ${cashierFloors()[floor]} එකේ තියෙන්නේ Rs. ${currency(avail)} යි.\n\nමුදල් ප්‍රමාණවත් වුණාම මේ Cashier එකෙන් රු. 1,000 වෙන් කරන්න මතක් කරන්නද?`)){
       try{ await commitUpdate('BBD reminder set',(s,p)=>{ s.bbdReminder={floor,amount:1000,date:todayISO(),by:p.name}; }); }catch(err){alert(err.message);}
     }
@@ -1513,7 +1516,7 @@ window.radsBBDAllocate = async (fromReminder=false) => {
       if(!isManagerOrCashier(p))throw Error('Cashier access අවශ්‍යයි.');
       if(bbdBalanceOf(s)!==0)throw Error('BBD එකේ තාම ඉතිරියක් තියෙනවා.');
       if (floor !== 'Upper' && floor !== 'Counter3') throw Error('BBD අඩු වෙන්නේ Upper A / Upper B මගින් විතරයි.');
-       if(calcCashierBalances(s)[floor]<1000)throw Error('Cashier එකේ ප්‍රමාණවත් මුදල් නැහැ.');
+       // FULL FIX: Balance නිසා Block නැහැ.
       s.bbdBalance=1000;
       (s.bbdAllocations||=[]).unshift({id,date,floor,amount:1000,by:p.name});
       (s.bbdHistory||=[]).unshift({id,date,type:'allocate',amount:1000,person:p.name,floor,reason:'BBD නැවත වෙන් කිරීම — '+cashierFloors()[floor],balanceAfter:1000,by:p.name});
@@ -3544,7 +3547,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                 const inc = paymentRows(cloudData).filter(pr=>pr.date===today && normalizeFloor(pr.floor||pr.cashierFloor||'')===f).reduce((s,pr)=>s+Number(pr.amount||0),0);
                 const exp = (cloudData.extraWorks||[]).filter(e=>e.date===today && !e.voidDetails && normalizeFloor(e.floor)===f).reduce((s,e)=>s+Number(e.amount||0),0);
                 const tea = (cloudData.teaTransfers||[]).filter(x=>x.date===today && !x.voidDetails && normalizeFloor(x.floor)===f).reduce((s,x)=>s+Number(x.amount||0),0) + (f==='Upper' ? teaPendingToday : 0);
-                const bal = inc - exp - tea;
+                const bal = inc - exp - tea; /* FIX: Balance = Today Income - Today Expenses (Cashier Wise Table එකේම ගණන්) */
                 return `<tr class="border-b"><td class="p-1 font-bold">${label}</td><td class="p-1 text-right text-green-700 font-bold">Rs.${inc.toLocaleString()}</td><td class="p-1 text-right text-red-700">Rs.${exp.toLocaleString()}</td><td class="p-1 text-right text-amber-700">Rs.${tea.toLocaleString()}</td><td class="p-1 text-right font-black">Rs.${bal.toLocaleString()}</td></tr>`;
               }).join('')}
             </table>
@@ -4224,14 +4227,33 @@ function teaShortfallBefore(state,day,payments) {
   return shortfall;
 }
 
-calcCashierBalances = function(state=cloudData) {
-  const day=todayISO();
-  const payments=paymentRows(state);
-  const result=cashierBalancesForDate(state,day,payments);
-  const openingShortfall=teaShortfallBefore(state,day,payments);
-  result.Upper=fixed(result.Upper-openingShortfall);
-  result.Total=fixed(result.Total-openingShortfall);
+// FULL FIX: Drawer එකේ සල්ලි = අද විතරක් නෙවෙයි, පටන් ගත්ත දවසේ ඉදන් තෝරපු දවස වෙනකන් එකතු වෙච්ච ඉතිරිය.
+function cashierBalanceUpTo(state, floor, upToDate){
+  const upTo = upToDate || todayISO();
+  const payments = paymentRows(state);
+  const dates = new Set();
+  payments.forEach(r=>{ if(r.date && r.date<=upTo) dates.add(r.date); });
+  (state.extraWorks||[]).forEach(r=>{ if(r.date && r.date<=upTo) dates.add(r.date); });
+  (state.teaTransfers||[]).forEach(r=>{ if(r.date && r.date<=upTo) dates.add(r.date); });
+  (state.pettyAdvances||[]).forEach(r=>{ if(r.issuedDate && r.issuedDate<=upTo) dates.add(r.issuedDate); if(r.settledDate && r.settledDate<=upTo) dates.add(r.settledDate); });
+  (state.bbdAllocations||[]).forEach(r=>{ if(r.date && r.date<=upTo) dates.add(r.date); });
+  let total = 0;
+  [...dates].sort().forEach(d=>{ total = fixed(total + Number(cashierBalancesForDate(state, d, payments)[floor]||0)); });
+  return total;
+}
+calcCashierBalances = function(forDate, state) {
+  let day, data;
+  if (forDate && typeof forDate === 'object') { data = forDate; day = todayISO(); }
+  else { day = forDate || todayISO(); data = state || cloudData; }
+  const payments=paymentRows(data);
+  const result=cashierBalancesForDate(data,day,payments);
+  if (day===todayISO()) {
+    const openingShortfall=teaShortfallBefore(data,day,payments);
+    result.Upper=fixed(result.Upper-openingShortfall);
+    result.Total=fixed(result.Total-openingShortfall);
+  }
   return result;
+
 };
 calcMonthlyStats = function(){
   const month=todayISO().slice(0,7);
@@ -4395,7 +4417,7 @@ window.addExtraWork = async (tag='') => {
     const id=uuid(),date=todayISO();
     await commitUpdate('Cash movement',(s,p)=>{
       if(!isManagerOrCashier(p))throw Error('Cashier access අවශ්‍යයි.');
-      if(calcCashierBalances(s)[floor]<amount)throw Error('Cashier එකේ ප්‍රමාණවත් මුදල් නැහැ.');
+      // FULL FIX: Balance නිසා Block නැහැ.
       (s.extraWorks||=[]).unshift({id,date,floor,person,reason:tag?tag+' · '+reason:reason,amount,kind,by:p.name});
     });
     playSoundEffect('cashOut');
@@ -4759,12 +4781,16 @@ window.radsIssuePetty=async function(){
   const amount=pettyAmount(prompt('ලබා දුන් මුදල (Rs.)'));
   if(!Number.isFinite(amount)||amount<=0)return alert('වලංගු මුදලක් දාන්න.');
   const floor=ui.selectedCashierFloor;
-  if(!confirm(`${cashierFloors()[floor]} → ${person} · Rs. ${currency(amount)} නිකුත් කරන්නද?`))return;
+      const cumBalCM = cashierBalanceUpTo(cloudData, floor, todayISO());
+      const cumBalPetty = cashierBalanceUpTo(cloudData, floor, todayISO());
+  if(!confirm(`${cashierFloors()[floor]} -> ${person} | Rs. ${currency(amount)} නිකුත් කරන්නද?`+String.fromCharCode(10)+`${cashierFloors()[floor]} එකේ එකතු වෙච්ච ඉතිරිය: Rs. ${currency(cumBalPetty)}`))return;
+  if(cumBalPetty<amount && !confirm(`WARNING: ගණනින් Rs. ${currency(cumBalPetty)} යි, නිකුත් කරන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම කරන්නද?`))return;
+    if(cumBalCM<amount && !confirm(`WARNING: ගණනින් Rs. ${currency(cumBalCM)} යි, දාන්න හදන්නේ Rs. ${currency(amount)} යි.`+String.fromCharCode(10)+`Drawer එකේ සල්ලි ඇත්තටම තිබ්බා නම් දිගටම Save කරන්නද?`))return;
   const id=uuid();
   try {
     await commitUpdate('Petty cash advance issued',(s,p)=>{
       if(!isManagerOrCashier(p))throw Error('Cashier access අවශ්‍යයි.');
-      if(calcCashierBalances(s)[floor]<amount)throw Error('Cashier එකේ ප්‍රමාණවත් මුදල් නැහැ.');
+      // FULL FIX: Balance නිසා Block නැහැ.
       (s.pettyAdvances||=[]).unshift({id,person,reason,amount,floor,issuedDate:todayISO(),issuedBy:p.name});
     });
     playSoundEffect('cashOut');
