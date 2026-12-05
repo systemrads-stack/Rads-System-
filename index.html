@@ -3335,10 +3335,10 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <button type="button" class="rads-cash-primary mb-3" onclick="setPage('ground-flow-stock')">Ground Flow Stock</button>
         <label class="block mb-3">Search Material<input id="rads-stock-search" type="search" class="ml-2 border rounded p-2" placeholder="Material or category" value="${txt(ui.stockSearch)}"></label>
         <h2 class="font-black text-base mb-1">📦 WAREHOUSE STOCK (Manual Mark Only — 1-Roll Low Stock Alert)</h2>
-        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස Alert එකක් එයි.</p>
+        ${canUpdateStock(ui.user)?`<button onclick="radsStockChange(-1,'new')">+ New Stock Item</button>`:""}<p class="text-xs text-gray-600 mb-1">👀 <b>බලන්න ඕන <span class="text-emerald-700">කොළ පාටින් තියෙන “දැන් තියෙන ගාන”</span> විතරයි.</b> Added = කවදාවත් ගත් මුළු ගාන, ඒක Shelf ගාන නෙවෙයි.</p><p class="text-xs text-gray-500 mb-3">තීන්ත බෝතලයක් හෝ රෝලක් ගත් විගස "- Use 1" Mark කරන්න. ඉතුරු 1ක් වූ විගස Alert එකක් එයි.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="bg-gray-100 font-black"><tr><th class="p-2">Category</th><th class="p-2">Material</th><th class="p-2">Added</th><th class="p-2">Used</th><th class="p-2">Remaining</th><th class="p-2">Actions</th></tr></thead>
+            <thead class="bg-gray-100 font-black"><tr><th class="p-2">Category</th><th class="p-2">Material</th><th class="p-2 text-gray-400 font-normal text-[10px]">Added<br><span class="font-normal">(මුළු ගත් ගාන)</span></th><th class="p-2 text-gray-400 font-normal text-[10px]">Used<br><span class="font-normal">(මුළු පාවිච්චි)</span></th><th class="p-2 bg-emerald-600 text-white text-center text-sm rounded-t-lg">📦 දැන් තියෙන ගාන<br><span class="text-[10px] font-bold opacity-90">Remaining</span></th><th class="p-2">Actions</th></tr></thead>
             <tbody>
               ${cloudData.stock.map((st,i)=>({st,i})).sort((a,b)=>Number(isFlexStarter(b.st))-Number(isFlexStarter(a.st))).map(({st,i}) => {
                 if(st.archived)return "";
@@ -3347,9 +3347,9 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   <tr data-stock-search="${txt(st.name+' '+st.cat)}" class="border-b ${rem <= 1 ? 'bg-red-50' : ''}">
                     <td class="p-2 font-bold text-gray-500">${st.cat}</td>
                     <td class="p-2 font-black">${st.name} ${rem <= 1 ? '<span class="ml-1 px-1.5 py-0.5 bg-[#E31E24] text-white text-[10px] rounded">⚠️ LOW!</span>' : ''}</td>
-                    <td class="p-2 text-green-700 font-bold">${st.bought} ${st.unit}</td>
-                    <td class="p-2 text-red-700 font-bold">${st.used} ${st.unit}</td>
-                    <td class="p-2 font-black text-blue-700 text-sm">${rem} ${st.unit}</td>
+                    <td class="p-2 text-gray-400 text-[11px]">${st.bought} ${st.unit}</td>
+                    <td class="p-2 text-gray-400 text-[11px]">${st.used} ${st.unit}</td>
+                    <td class="p-2 text-center bg-emerald-50"><span class="inline-block min-w-[64px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-black text-lg leading-none shadow ${rem <= 1 ? '!bg-[#E31E24]' : ''}">${rem} ${st.unit}</span><div class="text-[10px] font-bold ${rem <= 1 ? 'text-[#E31E24]' : 'text-emerald-700'} mt-1">${rem <= 1 ? '⚠️ ඉක්මනට ගන්න!' : 'දැන් තියෙන්නේ මේක'}</div></td>
                     <td class="p-2 flex gap-1.5">
                       <button onclick="updateStockItem(${i}, 1)" class="bg-emerald-600 text-white px-2.5 py-1 rounded font-bold">+ Add Stock</button>
                       <button onclick="updateStockItem(${i}, -1)" class="bg-[#E31E24] text-white px-2.5 py-1 rounded font-bold">− භාවිතය</button>
