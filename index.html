@@ -894,7 +894,7 @@
 
   window.radsAddSpecialDay = async () => { if(!isBossOrFamily(ui.user)) return alert('Boss/Family ට විතරයි.'); const date=prompt('විශේෂ දිනය (YYYY-MM-DD)', todayISO()); if(!date) return; const label=prompt('විශේෂ දිනයේ නම / සටහන','විශේෂ දිනය'); if(label===null) return; try{ await commitUpdate('Special day added',(s)=>{ s.specialDays=s.specialDays||[]; if(!s.specialDays.some(x=>x.date===date)) s.specialDays.push({date,label}); }); alert('✅ විශේෂ දිනය එකතු වුණා: '+date); render(); }catch(e){ alert(e.message); } };
   window.radsDelSpecialDay = async (date) => { if(!isBossOrFamily(ui.user)||!confirm('මේ විශේෂ දිනය අයින් කරන්නද? '+date)) return; try{ await commitUpdate('Special day removed',(s)=>{ s.specialDays=(s.specialDays||[]).filter(x=>x.date!==date); }); render(); }catch(e){ alert(e.message); } };
-  window.radsRenderRingsBox = () => { const box=document.getElementById('rads-rings-box'); if(!box) return; const _sp = specialDayFor(ui.draftBill.date); const _spHtml = _sp ? `<div class="bg-amber-100 border border-amber-400 rounded-xl px-3 py-2 text-xs font-black">⭐ විශේෂ දිනය: ${txt(_sp.label||'')} (${txt(_sp.date)}) — Bill එකේ දිනය මේ දිනයට වැටිලා තියෙනවා.</div>` : ''; const _mgr = isBossOrFamily(ui.user) ? `<div class="bg-white border rounded-xl px-3 py-2 text-xs"><b>📅 විශේෂ දින (Boss/Family විතරයි)</b> <button onclick="radsAddSpecialDay()" class="bg-black text-white px-2 py-1 rounded font-black ml-1">+ දිනයක් ඇඩ් කරන්න</button><div class="mt-1">${(cloudData.specialDays||[]).map(s=>`<span class="inline-block bg-amber-100 border px-2 py-0.5 rounded mr-1 mb-1">${txt(s.date)} — ${txt(s.label||'')} <button onclick="radsDelSpecialDay('${s.date}')" class="text-red-600 font-black">✕</button></span>`).join('')||'<span class="text-gray-500">තවම විශේෂ දින නැහැ.</span>'}</div></div>` : ''; const d=ui.draftBill; const flexIdx=(d.items||[]).map((it,i)=>isFlexPassItem(it)?i:-1).filter(i=>i>=0); if(!flexIdx.length){ box.innerHTML=_spHtml+_mgr; return; } box.innerHTML = _spHtml+_mgr + flexIdx.map(i=>{ const it=d.items[i]; const q=Number(it.ringsQty||0)||0; return `<div class="bg-violet-50 border border-violet-300 rounded-xl px-3 py-2"><div class="flex flex-wrap items-center gap-2"><b class="text-xs">⭕ Rings — ${txt(it.name||it.baseName||('Item '+(i+1)))}</b><span class="text-[10px] text-gray-600">1 Ring = Rs. ${RINGS_UNIT_PRICE} · මේ Item එකට විතරයි</span></div><div class="flex items-center gap-2 mt-1"><label class="text-[11px] font-bold">Rings ගණන</label><input type="number" min="0" step="1" value="${q}" oninput="ui.draftBill.items[${i}].ringsQty=Math.max(0,Math.floor(Number(this.value||0))); recalcBillLive();" class="w-24 border rounded px-2 py-1.5 text-xs font-black bg-white"/><span class="text-xs font-black">→ Rs. ${(q*RINGS_UNIT_PRICE).toLocaleString()}</span><span class="text-[10px] text-gray-600">Bill එකේ Item එකක් විදියට එකතු වෙනවා · Stock එකෙන් Rings අඩු වෙනවා</span></div></div>`; }).join(''); };
+  window.radsRenderRingsBox = () => { const box=document.getElementById('rads-rings-box'); if(!box) return; const _sp = specialDayFor(ui.draftBill.date); const _spHtml = _sp ? `<div class="bg-amber-100 border border-amber-400 rounded-xl px-3 py-2 text-xs font-black">⭐ විශේෂ දිනය: ${txt(_sp.label||'')} (${txt(_sp.date)}) — Bill එකේ දිනය මේ දිනයට වැටිලා තියෙනවා.</div>` : ''; const _mgr = isBossOrFamily(ui.user) ? `<div class="bg-white border rounded-xl px-3 py-2 text-xs"><b>📅 විශේෂ දින (Boss/Family විතරයි)</b> <button onclick="radsAddSpecialDay()" class="bg-black text-white px-2 py-1 rounded font-black ml-1">+ දිනයක් ඇඩ් කරන්න</button><div class="mt-1">${(cloudData.specialDays||[]).map(s=>`<span class="inline-block bg-amber-100 border px-2 py-0.5 rounded mr-1 mb-1">${txt(s.date)} — ${txt(s.label||'')} <button onclick="radsDelSpecialDay('${s.date}')" class="text-red-600 font-black">✕</button></span>`).join('')||'<span class="text-gray-500">තවම විශේෂ දින නැහැ.</span>'}</div></div>` : ''; const d=ui.draftBill; const flexIdx=(d.items||[]).map((it,i)=>isFlexPassItem(it)?i:-1).filter(i=>i>=0); if(!flexIdx.length){ box.innerHTML=_spHtml+_mgr; return; } box.innerHTML = _spHtml+_mgr + flexIdx.map(i=>{ const it=d.items[i]; const q=Number(it.ringsQty||0)||0; return `<div class="bg-violet-50 border border-violet-300 rounded-xl px-3 py-2"><div class="flex flex-wrap items-center gap-2"><b class="text-xs">⭕ Rings — ${txt(it.name||it.baseName||('Item '+(i+1)))}</b><span class="text-[10px] text-gray-600">1 Ring = Rs. ${RINGS_UNIT_PRICE} · මේ Item එකට විතරයි</span></div><div class="flex items-center gap-2 mt-1"><label class="text-[11px] font-bold">Rings ගණන</label><input id="rings_input_${i}" type="number" min="0" step="1" value="${q}" oninput="ui.draftBill.items[${i}].ringsQty=Math.max(0,Math.floor(Number(this.value||0))); recalcBillLive(); var _r=document.getElementById('rings_input_${i}'); if(_r){ _r.focus(); var _v=_r.value; _r.setSelectionRange(_v.length,_v.length); }" class="w-24 border rounded px-2 py-1.5 text-xs font-black bg-white"/><span class="text-xs font-black">→ Rs. ${(q*RINGS_UNIT_PRICE).toLocaleString()}</span><span class="text-[10px] text-gray-600">Bill එකේ Item එකක් විදියට එකතු වෙනවා · Stock එකෙන් Rings අඩු වෙනවා</span></div></div>`; }).join(''); };
   window.recalcBillLive = () => { window.radsRenderRingsBox();
     const d = ui.draftBill;
     const total = billDraftTotal(d);
@@ -953,6 +953,7 @@
     }
     render();
     setTimeout(() => {
+      try{ recalcBillLive(); }catch(e){}
       const nextEl = document.getElementById(`${target}_w_${idx}`);
       if (nextEl) { nextEl.focus(); nextEl.select(); }
     }, 30);
@@ -2004,7 +2005,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
       { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
-      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && (isBossOrFamily(ui.user) || isBillingRole()) },
+      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && isBossOrFamily(ui.user) },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
       { id: 'payroll', icon: '💳', label: 'Payroll & OT', allow: isManagerOrCashier(u) },
       { id: 'leave', icon: '📅', label: 'Leave Roster', badge: isBossOrFamily(u) ? pendingLeavesCount : 0, allow: true },
@@ -3792,7 +3793,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       case 'profile': body = renderProfile(); break;
       case 'leave': body = renderLeaveRoster(); break;
       case 'messages': body = renderMessagesAndChat(); break;
-      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family + Cashier ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
+      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
       case 'pending':
         const pBills = cloudData.bills.filter(b => b.status === 'Pending' || b.status === 'Balance Due');
         body = `<div class="max-w-4xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4 space-y-2">
@@ -3845,10 +3846,10 @@ const COUNTER_OWNERS = [
 ];
   // v31 FIX: Cashier Section = ONLY Cashier A / Cashier B. Section තීරණය වෙන්නේ login වෙන කෙනා අනුව පමණයි.
   const RINGS_UNIT_PRICE = 25;
-  const FLEX_PASS_RE = /flex.*(3|4|6)\s*pass/i;
+  const FLEX_PASS_RE = /flex[^0-9]*(3|4|6)[^0-9]*pass/i;
   function isFlexPassItem(it){ return FLEX_PASS_RE.test(String((it&&(it.baseName||it.name))||'')); }
   function ringsAmount(it){ return (Number(it&&it.ringsQty||0)||0) * RINGS_UNIT_PRICE; }
-  function canEditSystemPrices(u){ return isBossOrFamily(u) || isBillingRole(); } // v32: Cashier ටත් Rate Card Edit කරන්න access දුන්නා — Boss/Family + Cashier
+  function canEditSystemPrices(u){ return isBossOrFamily(u); }
   function specialDayFor(dateStr){ return (cloudData.specialDays||[]).find(s=>s&&s.date===dateStr); }
   function ensureRingsStock(state){ if(!Array.isArray(state.stock)) state.stock=[]; if(!state.stock.some(s=>String(s.name||'').toLowerCase()==='rings')) state.stock.push({id:'stock-rings',name:'Rings',bought:0,used:0,archived:false}); }
 
@@ -5742,6 +5743,8 @@ render = function(){
       }
     }
   }
+  // v33 FIX: render() එකෙන් DOM එක ආයෙ හැදුණාම Rings box එක හිස් වෙනවා — හැම render() එකකම අන්තිමට Rings box එක ආයෙ අඳින්න
+  try{ if(window.radsRenderRingsBox) window.radsRenderRingsBox(); }catch(e){}
 };
 window.render = render;
 
