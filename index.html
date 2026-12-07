@@ -427,7 +427,7 @@
     return {
       staff, startDate,
       rates:previous.rates||RATE_CARD_ITEMS,
-      bills:[],jobs:[],stock:[],yardStock:[],yardMovements:[],extraWorks:[],
+      bills:[],jobs:[],stock:[],specialDays:[],yardStock:[],yardMovements:[],extraWorks:[],
       printQueue:[],bookings:[],clientsDir:[],bankTransfers:[],pettyAdvances:[],
       teaPurse:0,pendingTeaDeduction:0,teaPendingByDate:{},teaTransfers:[],leaveRequests:[],teamMessages:[],
       shiftTransfers:[],auditLogs:[],remindersDone:{},
@@ -883,7 +883,7 @@
   function billDraftTotal(draft) {
     const safe = v => Number.isFinite(Number(v)) ? Number(v) : 0;
     if(draft.reasonOnly) return fixed(safe(draft.reasonAmount)+safe(draft.serviceCharge));
-    return fixed(draft.items.reduce((sum,item)=>sum+safe(item.qty)*fixed(safe(item.price)),0)+safe(draft.serviceCharge));
+    return fixed(draft.items.reduce((sum,item)=>sum+safe(item.qty)*fixed(safe(item.price))+ringsAmount(item),0)+safe(draft.serviceCharge));
   }
 
   function billCashPayment(draft,total) {
@@ -892,7 +892,10 @@
     return {paid:fixed(Math.min(total,tendered)),change:fixed(Math.max(0,tendered-total))};
   }
 
-  window.recalcBillLive = () => {
+  window.radsAddSpecialDay = async () => { if(!isBossOrFamily(ui.user)) return alert('Boss/Family ට විතරයි.'); const date=prompt('විශේෂ දිනය (YYYY-MM-DD)', todayISO()); if(!date) return; const label=prompt('විශේෂ දිනයේ නම / සටහන','විශේෂ දිනය'); if(label===null) return; try{ await commitUpdate('Special day added',(s)=>{ s.specialDays=s.specialDays||[]; if(!s.specialDays.some(x=>x.date===date)) s.specialDays.push({date,label}); }); alert('✅ විශේෂ දිනය එකතු වුණා: '+date); render(); }catch(e){ alert(e.message); } };
+  window.radsDelSpecialDay = async (date) => { if(!isBossOrFamily(ui.user)||!confirm('මේ විශේෂ දිනය අයින් කරන්නද? '+date)) return; try{ await commitUpdate('Special day removed',(s)=>{ s.specialDays=(s.specialDays||[]).filter(x=>x.date!==date); }); render(); }catch(e){ alert(e.message); } };
+  window.radsRenderRingsBox = () => { const box=document.getElementById('rads-rings-box'); if(!box) return; const _sp = specialDayFor(ui.draftBill.date); const _spHtml = _sp ? `<div class="bg-amber-100 border border-amber-400 rounded-xl px-3 py-2 text-xs font-black">⭐ විශේෂ දිනය: ${txt(_sp.label||'')} (${txt(_sp.date)}) — Bill එකේ දිනය මේ දිනයට වැටිලා තියෙනවා.</div>` : ''; const _mgr = isBossOrFamily(ui.user) ? `<div class="bg-white border rounded-xl px-3 py-2 text-xs"><b>📅 විශේෂ දින (Boss/Family විතරයි)</b> <button onclick="radsAddSpecialDay()" class="bg-black text-white px-2 py-1 rounded font-black ml-1">+ දිනයක් ඇඩ් කරන්න</button><div class="mt-1">${(cloudData.specialDays||[]).map(s=>`<span class="inline-block bg-amber-100 border px-2 py-0.5 rounded mr-1 mb-1">${txt(s.date)} — ${txt(s.label||'')} <button onclick="radsDelSpecialDay('${s.date}')" class="text-red-600 font-black">✕</button></span>`).join('')||'<span class="text-gray-500">තවම විශේෂ දින නැහැ.</span>'}</div></div>` : ''; const d=ui.draftBill; const flexIdx=(d.items||[]).map((it,i)=>isFlexPassItem(it)?i:-1).filter(i=>i>=0); if(!flexIdx.length){ box.innerHTML=_spHtml+_mgr; return; } box.innerHTML = _spHtml+_mgr + flexIdx.map(i=>{ const it=d.items[i]; const q=Number(it.ringsQty||0)||0; return `<div class="bg-violet-50 border border-violet-300 rounded-xl px-3 py-2"><div class="flex flex-wrap items-center gap-2"><b class="text-xs">⭕ Rings — ${txt(it.name||it.baseName||('Item '+(i+1)))}</b><span class="text-[10px] text-gray-600">1 Ring = Rs. ${RINGS_UNIT_PRICE} · මේ Item එකට විතරයි</span></div><div class="flex items-center gap-2 mt-1"><label class="text-[11px] font-bold">Rings ගණන</label><input type="number" min="0" step="1" value="${q}" oninput="ui.draftBill.items[${i}].ringsQty=Math.max(0,Math.floor(Number(this.value||0))); recalcBillLive();" class="w-24 border rounded px-2 py-1.5 text-xs font-black bg-white"/><span class="text-xs font-black">→ Rs. ${(q*RINGS_UNIT_PRICE).toLocaleString()}</span><span class="text-[10px] text-gray-600">Bill එකේ Item එකක් විදියට එකතු වෙනවා · Stock එකෙන් Rings අඩු වෙනවා</span></div></div>`; }).join(''); };
+  window.recalcBillLive = () => { window.radsRenderRingsBox();
     const d = ui.draftBill;
     const total = billDraftTotal(d);
     const cashPayment = billCashPayment(d,total);
@@ -955,7 +958,7 @@
     }, 30);
   };
 
-  window.onBillSizeOrRateChange = (idx, target = 'draftBill', source = 'size') => {
+  window.onBillSizeOrRateChange = (idx, target = 'draftBill', source = 'size') => { if(source==='rate' && !canEditSystemPrices(ui.user)){ alert('System Rate එක වෙනස් කරන්න බැහැ — Boss/Family + Cashier ට විතරයි.'); render(); return; }
     const item = ui[target].items[idx];
     const rateObj = cloudData.rates.find(r => r.name.toLowerCase() === (item.baseName || '').toLowerCase());
     const w = Number(item.w || 0), h = Number(item.h || 0);
@@ -2001,7 +2004,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
       { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
-      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode },
+      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && (isBossOrFamily(ui.user) || isBillingRole()) },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
       { id: 'payroll', icon: '💳', label: 'Payroll & OT', allow: isManagerOrCashier(u) },
       { id: 'leave', icon: '📅', label: 'Leave Roster', badge: isBossOrFamily(u) ? pendingLeavesCount : 0, allow: true },
@@ -2497,10 +2500,10 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
             <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
                 <label class="text-xs font-black">💰 මේ Bill එකේ සල්ලි යන Cashier එක:</label>
-                <select id="bill_cashier" onchange="ui.draftBill.floor=this.value; ui.selectedCashierFloor=this.value; render();" class="border rounded-lg px-2 py-1.5 text-xs font-black bg-white">${cashierOptions(normalizeFloor(d.floor||ui.selectedCashierFloor))}</select>
-                <span class="text-[10px] text-gray-600">Item එකෙන් එකට වෙනස් Cashier එකක් ඕනේ නම්, Item එක ළඟ Cashier Dropdown එකෙන් මාරු කරන්න.</span>
+                <span class="border rounded-lg px-2 py-1.5 text-xs font-black bg-emerald-50">🔒 ${billCashierLabel(normalizeFloor(d.floor||ui.selectedCashierFloor))} — Login වුණු කෙනා අනුව Auto (මාරු කරන්න බැහැ)</span>
+                <span class="text-[10px] text-gray-600">Cashier Section එක Login අනුව Auto — මෙතනින් තෝරන්න අවශ්‍ය නැහැ.</span>
               </div>
-              <div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
+              <div id="rads-rings-box" class="space-y-2"></div><div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
 
             <datalist id="rate_items_list">
               ${cloudData.rates.map(r => `<option value="${r.name}">${r.isSqft ? `10-: Rs.${r.u10m ?? 0} | 10+: Rs.${r.u10p ?? 0}` : `Rs.${r.u10m ?? 0}`}</option>`).join('')}
@@ -2526,9 +2529,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                     </div>
                     <div class="col-span-4 sm:col-span-2">
                       <label class="text-[9px] font-bold text-gray-500 block">Cashier</label>
-                      <select onchange="ui.draftBill.items[${idx}].floor=this.value; render();" class="w-full border rounded px-1 py-1.5 text-[10px] font-black bg-amber-50">
-                        ${Object.entries(displayCashierFloors()).map(([k,l])=>`<option value="${k}" ${activeFloor(it.floor||d.floor)===k?'selected':''}>${txt(l).toUpperCase()}</option>`).join('')}
-                      </select>
+                      <span class="w-full block rounded px-1 py-1.5 text-[10px] font-black bg-emerald-50">🔒 ${billCashierLabel(normalizeFloor(it.floor||d.floor))}</span>
                     </div>
                     <div class="col-span-3 sm:col-span-1">
                       <label class="text-[9px] font-bold text-gray-500 block text-center">W</label>
@@ -3169,7 +3170,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
   }
 
   function renderRateCard() {
-    const canEdit = isManagerOrCashier(ui.user);
+    const canEdit = canEditSystemPrices(ui.user);
     return `
       <div class="max-w-5xl mx-auto p-4 space-y-4">
         ${canEdit ? `
@@ -3791,7 +3792,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       case 'profile': body = renderProfile(); break;
       case 'leave': body = renderLeaveRoster(); break;
       case 'messages': body = renderMessagesAndChat(); break;
-      case 'rates': body = renderRateCard(); break;
+      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family + Cashier ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
       case 'pending':
         const pBills = cloudData.bills.filter(b => b.status === 'Pending' || b.status === 'Balance Due');
         body = `<div class="max-w-4xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4 space-y-2">
@@ -3835,13 +3836,22 @@ window.withdrawMyTeaMoney = async (staffId) => {
 // Bills show: Ground -> "Ground", Upper A -> "Cashier A", Upper B -> "Cashier B".
 // 2026-12-07 CHANGE: Cashiers දෙනෙක් විතරයි - Cashier A (key 'Upper') සහ Cashier B (key 'Counter3').
 // 'Ground' key එක පරණ Bills / Balances නිවැරදිව ගණනය වෙන්න ඇතුළතින් තියෙනවා - නමුත් අලුත් Bill / Dropdown වල පෙන්වන්නේ නැහැ. Data කිසිවක් වෙනස් කරලා නැහැ.
-const FLOOR = { Ground:'Ground (පරණ)', Upper:'Cashier A', Counter3:'Cashier B' };
+const FLOOR = { Ground:'Cashier A (පරණ Ground දත්ත)', Upper:'Cashier A', Counter3:'Cashier B' };
 const DISPLAY_FLOORS = ['Upper','Counter3'];
 // Cashier A = Apsara, Cashier B = Cashire B (Chamodi account). නම වෙනස් නම් මෙතන Edit කරන්න.
 const COUNTER_OWNERS = [
   { floor:'Upper',    test:n=>/apsara|apsari|අප්සරා/i.test(n) },
   { floor:'Counter3', test:n=>/cashire\s*b|cashier\s*b|chamodi/i.test(n) }
 ];
+  // v31 FIX: Cashier Section = ONLY Cashier A / Cashier B. Section තීරණය වෙන්නේ login වෙන කෙනා අනුව පමණයි.
+  const RINGS_UNIT_PRICE = 25;
+  const FLEX_PASS_RE = /flex.*(3|4|6)\s*pass/i;
+  function isFlexPassItem(it){ return FLEX_PASS_RE.test(String((it&&(it.baseName||it.name))||'')); }
+  function ringsAmount(it){ return (Number(it&&it.ringsQty||0)||0) * RINGS_UNIT_PRICE; }
+  function canEditSystemPrices(u){ return isBossOrFamily(u) || isBillingRole(); } // v32: Cashier ටත් Rate Card Edit කරන්න access දුන්නා — Boss/Family + Cashier
+  function specialDayFor(dateStr){ return (cloudData.specialDays||[]).find(s=>s&&s.date===dateStr); }
+  function ensureRingsStock(state){ if(!Array.isArray(state.stock)) state.stock=[]; if(!state.stock.some(s=>String(s.name||'').toLowerCase()==='rings')) state.stock.push({id:'stock-rings',name:'Rings',bought:0,used:0,archived:false}); }
+
 // Cashier A / B තමන්ගේ Counter එකේ විතරක් දකිනවා. Boss (Family) ට සියල්ල. (නම COUNTER_OWNERS එකට ගැලපෙන Staff ට පමණයි - ගැලපෙන්නේ නැත්නම් සියල්ල පේනවා)
 function lockedFloor(){ const u=ui.user; if(!u||u.isFamily) return null; return counterOfUser(u); }
 function scopeBals(b){
@@ -3882,8 +3892,8 @@ function cashierLabelForDisplay(v) { // old saved values -> current bill labels
   return v||'Ground';
 }
 function normalizeFloor(f) {
-  const m = {'Upper A':'Upper','Upper B':'Counter3','Cashier A':'Upper','Cashier B':'Counter3','B Section':'Upper','A Section':'Ground'};
-  return m[f] || f || 'Ground';
+  const m = {'Upper A':'Upper','Upper B':'Counter3','Cashier A':'Upper','Cashier B':'Counter3','B Section':'Upper','A Section':'Upper'};
+  return m[f] || f || 'Upper';
 }
 function cashierFloors(state=cloudData) {
   return {...FLOOR, ...Object.fromEntries((state.cashierCounters||[]).map(counter=>[counter.id,counter.name]))};
@@ -3965,8 +3975,7 @@ function takeBillSnapshot() {
   d.custPhone = clientPhone(inputPhone);
   if (inputPhone && !d.custPhone) throw Error('WhatsApp අංකය පරීක්ෂා කරන්න.');
   // FIX: Bill එකේ Cashier = NEW BILL Cash Register dropdown එක. Cash Balance එකේ Blue selection එකත් ඒකටම sync කරන්න.
-  if(d.floor && Object.hasOwn(cashierFloors(),d.floor)) ui.selectedCashierFloor = d.floor;
-  else d.floor = ui.selectedCashierFloor;
+  if(lockedFloor()){ d.floor = lockedFloor(); ui.selectedCashierFloor = lockedFloor(); } else if(d.floor && Object.hasOwn(cashierFloors(),d.floor)) ui.selectedCashierFloor = d.floor; else d.floor = ui.selectedCashierFloor;
   d.floor = normalizeFloor(d.floor); ui.selectedCashierFloor = normalizeFloor(ui.selectedCashierFloor);
   const isReasonOnly = !!d.reasonOnly;
   let items = d.items.filter(i => String(i.name||i.baseName||'').trim());
@@ -3987,6 +3996,7 @@ function takeBillSnapshot() {
     if (!Number.isSafeInteger(qty)||qty<1||!Number.isFinite(price)||price<=0||w<0||h<0||!!w!==!!h) throw Error('Item size, quantity සහ unit price පරීක්ෂා කරන්න.');
     const itemFloor = activeFloor(isPlate(i) ? d.floor : (i.floor||d.floor)); return {...i,floor:itemFloor,qty,price,section:workSection(i,itemFloor)}; // V12: per-item cashier
   });
+  d.items = d.items.flatMap(i=>{ const q=Number(i.ringsQty||0)||0; if(!q) return [i]; return [i, {baseName:'Rings', name:'Rings - '+(i.name||i.baseName||'Flex')+' (Rs. '+RINGS_UNIT_PRICE+')', qty:q, price:RINGS_UNIT_PRICE, ringsLine:true, ringsFor:(i.name||i.baseName||''), floor:i.floor, section:i.section}]; });
   if (d.items.some(isPlate) && (d.customer==='-' || !d.vehicle?.trim())) throw Error('Number Plate සඳහා නම සහ vehicle number එක දාන්න.');
   if (items.some(isPlate)) {
     if(!/^(?:[A-Z]{2}-[A-Z]{2,3}|[A-Z]{2,3}) [0-9]{4}$/.test(d.vehicle))throw Error('වාහන අංකය NC-AWB 2020 හෝ AB 1234 ආකෘතියට ඇතුළත් කරන්න.');
@@ -4193,6 +4203,8 @@ window.saveNewBill = (printAfter=false) => {
         const previous=s.bills.find(b=>b.reviewRequest===request);
         if(previous)return previous;
         const b={...d,id:nextId(s.bills,'RADS-',3),reviewRequest:request,advance:0,bankPaid:0,payments:[],balance:d.total,status:'Pending'};
+    // v31: Rings -> Materials Stock එකෙන් අඩු වෙනවා
+    { const ringsTotal=d.items.reduce((s,i)=>s+(i.ringsLine?Number(i.qty||0):0),0); if(ringsTotal>0){ ensureRingsStock(s); const st=s.stock.find(x=>String(x.name||'').toLowerCase()==='rings'); if(st){ st.used=(Number(st.used||0)||0)+ringsTotal; } } }
         if(d.items.some(isPlate)){
           // V26 PLATE: වෙලාව දුන්නොත් Pending, එසැනින් දුන්නොත් Delivered (Pending නෙවෙයි)
           const hrsStr=String(d.plateHours??'').trim();
