@@ -959,7 +959,7 @@
     }, 30);
   };
 
-  window.onBillSizeOrRateChange = (idx, target = 'draftBill', source = 'size') => { if(source==='rate' && !canEditSystemPrices(ui.user)){ alert('System Rate එක වෙනස් කරන්න බැහැ — Boss/Family + Cashier ට විතරයි.'); render(); return; }
+  window.onBillSizeOrRateChange = (idx, target = 'draftBill', source = 'size') => { if(source==='rate' && !canEditSystemPrices(ui.user)){ alert('System Rate එක වෙනස් කරන්න බැහැ — Boss/Family + Cashier A (Apsara) ට විතරයි.'); render(); return; }
     const item = ui[target].items[idx];
     const rateObj = cloudData.rates.find(r => r.name.toLowerCase() === (item.baseName || '').toLowerCase());
     const w = Number(item.w || 0), h = Number(item.h || 0);
@@ -2005,7 +2005,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
       { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
-      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && isBossOrFamily(ui.user) },
+      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && canEditSystemPrices(ui.user) },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
       { id: 'payroll', icon: '💳', label: 'Payroll & OT', allow: isManagerOrCashier(u) },
       { id: 'leave', icon: '📅', label: 'Leave Roster', badge: isBossOrFamily(u) ? pendingLeavesCount : 0, allow: true },
@@ -3793,7 +3793,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       case 'profile': body = renderProfile(); break;
       case 'leave': body = renderLeaveRoster(); break;
       case 'messages': body = renderMessagesAndChat(); break;
-      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
+      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family + Cashier A (Apsara) ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
       case 'pending':
         const pBills = cloudData.bills.filter(b => b.status === 'Pending' || b.status === 'Balance Due');
         body = `<div class="max-w-4xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4 space-y-2">
@@ -3849,7 +3849,8 @@ const COUNTER_OWNERS = [
   const FLEX_PASS_RE = /flex[^0-9]*(3|4|6)[^0-9]*pass/i;
   function isFlexPassItem(it){ return FLEX_PASS_RE.test(String((it&&(it.baseName||it.name))||'')); }
   function ringsAmount(it){ return (Number(it&&it.ringsQty||0)||0) * RINGS_UNIT_PRICE; }
-  function canEditSystemPrices(u){ return isBossOrFamily(u); }
+  function isCashierA(u){ if(!u) return false; const n=String(u.name||'').toLowerCase(); if(/apsara|apsari|අප්සරා/.test(n)) return true; if(n.trim()==='cashier a') return true; if((u.role==='Cashier'||u.role==='Cashire') && (u.sector==='Upper'||u.floor==='Upper')) return true; return false; }
+  function canEditSystemPrices(u){ return isBossOrFamily(u) || isCashierA(u); }
   function specialDayFor(dateStr){ return (cloudData.specialDays||[]).find(s=>s&&s.date===dateStr); }
   function ensureRingsStock(state){ if(!Array.isArray(state.stock)) state.stock=[]; if(!state.stock.some(s=>String(s.name||'').toLowerCase()==='rings')) state.stock.push({id:'stock-rings',name:'Rings',bought:0,used:0,archived:false}); }
 
