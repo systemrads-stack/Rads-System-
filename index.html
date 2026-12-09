@@ -747,7 +747,46 @@
 
   window.ui = ui;
   window.cloudData = cloudData;
-  window.render = render;
+  
+// ===== Rate Calculator - FIX: radsRateCalc() was called from Top Bar but never defined, so button did nothing. Now works for ALL roles (no permission check) =====
+window.radsRateCalc = function(){
+  const rates = (window.state && state.rates) || (typeof RATE_CARD_ITEMS!=='undefined'?RATE_CARD_ITEMS:[]) || [];
+  const opts = rates.map((r,i)=>`<option value="${i}">${(r.name||r.code||'Item')} — Rs.${r.u10m||r.rate||r.u10p||''} / ${r.isSqft?'Sqft':'Piece'}</option>`).join('');
+  const old = document.getElementById('rads-ratecalc-modal'); if(old) old.remove();
+  const m = document.createElement('div'); m.id='rads-ratecalc-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+  m.innerHTML = `<div style="background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px" onclick="event.stopPropagation()">
+    <div class="flex justify-between items-center"><h3 class="font-black text-lg">📐 Rate Calculator — හැමෝටම</h3><button onclick="document.getElementById('rads-ratecalc-modal').remove()" class="bg-black text-white w-8 h-8 rounded-full font-black">✕</button></div>
+    <p class="text-xs text-gray-600 mt-1">Rate එකට අනුව ගාන බලාගන්න. Bill එකට වැටෙන්නේ නෑ — බලාගන්න විතරයි. ඕන නම් “Bill එකට දාන්න” ඔබන්න.</p>
+    <label class="text-xs font-bold block mt-3">Item / Rate Card<select id="rc-item" class="w-full border rounded-lg px-2 py-2 text-sm font-bold mt-1"><option value="">Custom — අතින් Rate දාන්න</option>${opts}</select></label>
+    <div class="grid grid-cols-2 gap-2 mt-2">
+      <label class="text-xs font-bold">W (Ft)<input id="rc-w" type="number" step="0.01" placeholder="උදා: 3" class="w-full border rounded-lg px-2 py-2 text-sm font-black"></label>
+      <label class="text-xs font-bold">H (Ft)<input id="rc-h" type="number" step="0.01" placeholder="උදා: 2" class="w-full border rounded-lg px-2 py-2 text-sm font-black"></label>
+      <label class="text-xs font-bold">Rate (Rs.)<input id="rc-rate" type="number" step="0.01" placeholder="උදා: 180" class="w-full border rounded-lg px-2 py-2 text-sm font-black bg-amber-50"></label>
+      <label class="text-xs font-bold">Qty<input id="rc-qty" type="number" step="1" value="1" class="w-full border rounded-lg px-2 py-2 text-sm font-black"></label>
+      <label class="text-xs font-bold">Discount (Rs.)<input id="rc-disc" type="number" step="0.01" value="0" class="w-full border rounded-lg px-2 py-2 text-sm font-black"></label>
+      <label class="text-xs font-bold">Discount %<input id="rc-discp" type="number" step="0.01" value="0" class="w-full border rounded-lg px-2 py-2 text-sm font-black"></label>
+    </div>
+    <label class="text-xs font-bold flex gap-2 items-center mt-2"><input id="rc-sqft" type="checkbox" checked> Sqft වලින් ගණන් හදන්න (W × H × Rate) — නැත්තන් Piece Rate</label>
+    <div class="flex gap-2 mt-2"><button onclick="radsRateCalcPreset(120)" class="flex-1 border rounded-lg py-1.5 text-xs font-black">Flex 120</button><button onclick="radsRateCalcPreset(180)" class="flex-1 border rounded-lg py-1.5 text-xs font-black">Vinyl 180</button><button onclick="radsRateCalcPreset(800)" class="flex-1 border rounded-lg py-1.5 text-xs font-black">Plate 800</button><button onclick="radsRateCalcPreset(2500)" class="flex-1 border rounded-lg py-1.5 text-xs font-black">Rocks 2500</button></div>
+    <div id="rc-out" class="bg-amber-300 rounded-xl p-3 text-center font-black text-xl mt-3">Total: Rs. 0.00</div>
+    <p id="rc-break" class="text-xs text-center text-gray-600 mt-1"></p>
+    <div class="grid grid-cols-2 gap-2 mt-3"><button onclick="radsRateCalcAddToBill()" class="bg-black text-white rounded-lg py-2.5 text-sm font-black">➕ Bill එකට දාන්න</button><button onclick="radsRateCalcClear()" class="border rounded-lg py-2.5 text-sm font-black">Clear</button></div>
+  </div>`;
+  m.onclick=()=>m.remove();
+  document.body.appendChild(m);
+  const $=id=>document.getElementById(id);
+  const calc=()=>{ const w=parseFloat($('rc-w').value)||0, h=parseFloat($('rc-h').value)||0, rate=parseFloat($('rc-rate').value)||0, qty=parseFloat($('rc-qty').value)||1, disc=parseFloat($('rc-disc').value)||0, discp=parseFloat($('rc-discp').value)||0; const sqft=$('rc-sqft').checked; const area=sqft?(w*h):1; const sub=area*rate*qty; const dAmt=disc+(sub*discp/100); const total=Math.max(0,sub-dAmt); $('rc-out').textContent='Total: Rs. '+total.toFixed(2); $('rc-break').textContent=sqft?`${w} × ${h} = ${area.toFixed(2)} sqft × Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Disc ${dAmt.toFixed(2)}`:`Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Disc ${dAmt.toFixed(2)}`; return {total,rate,qty,area,sqft}; };
+  window._radsRateCalcCalc=calc;
+  ['rc-w','rc-h','rc-rate','rc-qty','rc-disc','rc-discp','rc-sqft'].forEach(id=>$(id).oninput=calc);
+  $('rc-item').onchange=e=>{ const r=rates[Number(e.target.value)]; if(!r) return; $('rc-rate').value=r.u10m||r.rate||r.u10p||''; $('rc-sqft').checked=!!r.isSqft; calc(); };
+  window.radsRateCalcPreset=r=>{ $('rc-rate').value=r; calc(); };
+  window.radsRateCalcClear=()=>{ ['rc-w','rc-h','rc-rate','rc-disc','rc-discp'].forEach(id=>$(id).value=''); $('rc-qty').value=1; calc(); };
+  window.radsRateCalcAddToBill=()=>{ const c=calc(); if(!c.total){ alert('Rate එකක් දාන්න'); return; } try{ const d=ui.draftBill; const name=(($('rc-item').selectedOptions[0]?.text||'Custom Rate')+'').split(' — ')[0]; d.items.push({baseName:name,name:name+' (Calc)',w:$('rc-w').value||'',h:$('rc-h').value||'',rate:c.rate,qty:c.qty,price:c.total/c.qty,manualRate:true}); m.remove(); render(); alert('Bill එකට වැටුණා — Rs. '+c.total.toFixed(2)); }catch(e){ alert('Bill එක Open කරලා ආයෙ Try කරන්න'); } };
+  calc();
+};
+
+window.render = render;
   window.saveCloud = saveCloud;
   window.playSoundEffect = playSoundEffect;
 
@@ -1997,6 +2036,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
     return [
       { id: 'dashboard', icon: '🏠', label: 'Dashboard', allow: true },
+       { id: 'calc', icon: '🧮', label: 'Calculator', allow: true },
       { id: 'newbill', icon: '🧾', label: 'New Bill', allow: !designerMode },
       { id: 'cashier', icon: '💰', label: 'Cashier', allow: !designerMode },
       { id: 'jobs', icon: '🛠️', label: 'Jobs & Bank', allow: true },
@@ -2059,6 +2099,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
   // අලුත් Section එකක් එකතු කරනවා නම් මේ List එකට එකතු කරන්න - Code එක Auto හැදෙනවා.
   const SECTION_LIST = [
    {key:'dashboard', page:'dashboard', name:'Dashboard', where:'Menu → Dashboard'},
+   {key:'calc', page:'calc', name:'Calculator', where:'Menu → Calculator'},
    {key:'newbill', page:'newbill', name:'New Bill', where:'Menu → New Bill'},
    {key:'cashier', page:'cashier', name:'Cashier', where:'Menu → Cashier'},
    {key:'jobs', page:'jobs', name:'Jobs & Bank', where:'Menu → Jobs & Bank'},
@@ -2211,7 +2252,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             ${getNavItems().filter(n=>headerPages.includes(n.id)&&n.id!=='profile').map(headerIcon).join('')}
             ${headerIcon(getNavItems().find(n=>n.id==='profile'))}
             ${isBossOrFamily(u) ? `<button onclick="ui.tvMode=true; render();" class="bg-black/70 border border-gray-600 px-2.5 py-1.5 rounded-lg text-[11px] font-black">📺 TV</button>` : ''}
-            <button onclick="radsOpenBranding()" title="Company Branding" aria-label="Company Branding" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">🏢</button><button onclick="radsOpenExtraItems()" title="Extra Items - Code" aria-label="Extra Items" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">📦</button><button onclick="radsRateCalc()" title="Rate Calculator" aria-label="Rate Calculator" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">📐</button><button onclick="radsOpenChits()" title="Send Chit" aria-label="Send Chit" class="relative bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px] font-black">🧾${(cloudData.chits||[]).length?`<sup class="absolute -top-1 -right-1 rounded bg-amber-400 text-black px-1 text-[9px]">${(cloudData.chits||[]).length}</sup>`:''}</button><button onclick="radsEnableNotifications()" class="bg-amber-400 text-black px-2.5 py-1.5 rounded-lg text-[11px] font-black">🔔 Notifications</button><button onclick="document.getElementById('radsGetApp')?.showModal()" class="bg-white text-[#E31E24] px-2.5 py-1.5 rounded-lg text-[11px] font-black">📱 Get App</button><button onclick="logout()" class="bg-[#E31E24] hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Logout</button>
+            <button onclick="radsOpenBranding()" title="Company Branding" aria-label="Company Branding" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">🏢</button><button onclick="radsOpenExtraItems()" title="Extra Items - Code" aria-label="Extra Items" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">📦</button><button onclick="setPage('calc')" title="Rate Calculator" aria-label="Rate Calculator" class="bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px]">📐</button><button onclick="radsOpenChits()" title="Send Chit" aria-label="Send Chit" class="relative bg-white/10 hover:bg-white/25 px-2.5 py-1.5 rounded-lg text-[14px] font-black">🧾${(cloudData.chits||[]).length?`<sup class="absolute -top-1 -right-1 rounded bg-amber-400 text-black px-1 text-[9px]">${(cloudData.chits||[]).length}</sup>`:''}</button><button onclick="radsEnableNotifications()" class="bg-amber-400 text-black px-2.5 py-1.5 rounded-lg text-[11px] font-black">🔔 Notifications</button><button onclick="document.getElementById('radsGetApp')?.showModal()" class="bg-white text-[#E31E24] px-2.5 py-1.5 rounded-lg text-[11px] font-black">📱 Get App</button><button onclick="logout()" class="bg-[#E31E24] hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">Logout</button>
           </div>
         </div>
       </div>
@@ -3749,7 +3790,66 @@ window.withdrawMyTeaMoney = async (staffId) => {
     `;
   }
 
-  function render() {
+  
+  // ===== Calculator TAB - ලොකු වෙනම Tab එකක් උඩින්ම =====
+  function renderRateCalcPage(){
+    const c = ui.calc || (ui.calc = {itemIdx:'', w:'', h:'', rate:'', qty:1, disc:0, discp:0, sqft:true});
+    const rates = (typeof state!=='undefined' && state.rates) || (typeof RATE_CARD_ITEMS!=='undefined'?RATE_CARD_ITEMS:[]) || [];
+    const opts = rates.map((r,i)=>`<option value="${i}" ${String(c.itemIdx)===String(i)?'selected':''}>${txt(r.name||r.code||'Item')} — Rs.${r.u10m||r.rate||r.u10p||''} / ${r.isSqft?'Sqft':'Piece'}</option>`).join('');
+    return `<section class="max-w-5xl mx-auto p-3 sm:p-4 space-y-4">
+      <div class="bg-gradient-to-r from-[#E31E24] to-red-700 text-white rounded-2xl p-4 sm:p-5 shadow">
+        <h2 class="text-2xl sm:text-3xl font-black">🧮 CALCULATOR</h2>
+        <p class="text-sm opacity-90 mt-1">Rate එකට අනුව ගාන බලාගන්න — හැමෝටම. Bill එකට වැටෙන්නේ නෑ, බලාගන්න විතරයි.</p>
+      </div>
+      <div class="bg-white rounded-2xl shadow border p-4 sm:p-5 space-y-4">
+        <label class="block"><span class="text-sm font-black">Item / Rate Card</span>
+          <select id="calc-item" onchange="ui.calc.itemIdx=this.value; { const r=((typeof state!=='undefined'&&state.rates)||[])[Number(this.value)]; if(r){ ui.calc.rate=r.u10m||r.rate||r.u10p||''; ui.calc.sqft=!!r.isSqft; document.getElementById('calc-rate').value=ui.calc.rate; document.getElementById('calc-sqft').checked=ui.calc.sqft; } } calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-base font-bold mt-1"><option value="">Custom — අතින් Rate දාන්න</option>${opts}</select></label>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="block"><span class="text-sm font-black">W (Ft)</span><input id="calc-w" type="number" step="0.01" inputmode="decimal" value="${txt(c.w)}" oninput="ui.calc.w=this.value;calcPageUpdate();" placeholder="උදා: 3" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">H (Ft)</span><input id="calc-h" type="number" step="0.01" inputmode="decimal" value="${txt(c.h)}" oninput="ui.calc.h=this.value;calcPageUpdate();" placeholder="උදා: 2" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">Rate (Rs.)</span><input id="calc-rate" type="number" step="0.01" inputmode="decimal" value="${txt(c.rate)}" oninput="ui.calc.rate=this.value;calcPageUpdate();" placeholder="උදා: 180" class="w-full border-2 border-amber-400 bg-amber-50 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">Qty</span><input id="calc-qty" type="number" step="1" inputmode="numeric" value="${txt(c.qty)}" oninput="ui.calc.qty=this.value;calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">Discount (Rs.)</span><input id="calc-disc" type="number" step="0.01" value="${txt(c.disc)}" oninput="ui.calc.disc=this.value;calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">Discount %</span><input id="calc-discp" type="number" step="0.01" value="${txt(c.discp)}" oninput="ui.calc.discp=this.value;calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+        </div>
+        <label class="flex gap-2 items-center text-base font-bold"><input id="calc-sqft" type="checkbox" ${c.sqft?'checked':''} onchange="ui.calc.sqft=this.checked;calcPageUpdate();" class="w-5 h-5"> Sqft වලින් (W × H × Rate) — නැත්තන් Piece Rate</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="calcPagePreset(120)" class="border-2 rounded-xl py-2.5 text-sm font-black">Flex 120</button>
+          <button onclick="calcPagePreset(180)" class="border-2 rounded-xl py-2.5 text-sm font-black">Vinyl 180</button>
+          <button onclick="calcPagePreset(800)" class="border-2 rounded-xl py-2.5 text-sm font-black">Plate 800</button>
+          <button onclick="calcPagePreset(2500)" class="border-2 rounded-xl py-2.5 text-sm font-black">Rocks 2500</button>
+        </div>
+        <div id="calc-out" class="bg-amber-300 rounded-2xl p-4 sm:p-5 text-center font-black text-3xl sm:text-4xl">Total: Rs. 0.00</div>
+        <p id="calc-break" class="text-sm sm:text-base text-center text-gray-600 font-bold"></p>
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="calcPageAddToBill()" class="bg-black text-white rounded-xl py-3.5 text-base font-black">➕ Bill එකට දාන්න</button>
+          <button onclick="calcPageClear()" class="border-2 rounded-xl py-3.5 text-base font-black">Clear</button>
+        </div>
+        <button onclick="setPage('newbill')" class="w-full bg-[#E31E24] text-white rounded-xl py-3 text-base font-black">🧾 New Bill එකට යන්න →</button>
+      </div>
+    </section>`;
+  }
+  window.calcPageUpdate = function(){
+    const c = ui.calc || {};
+    const w=parseFloat(c.w)||0, h=parseFloat(c.h)||0, rate=parseFloat(c.rate)||0, qty=parseFloat(c.qty)||0, disc=parseFloat(c.disc)||0, discp=parseFloat(c.discp)||0;
+    const area=c.sqft?(w*h):1, sub=area*rate*qty, dAmt=disc+(sub*discp/100), total=Math.max(0,sub-dAmt);
+    const out=document.getElementById('calc-out'), br=document.getElementById('calc-break');
+    if(out) out.textContent='Total: Rs. '+total.toFixed(2);
+    if(br) br.textContent=c.sqft?`${w} × ${h} = ${area.toFixed(2)} sqft × Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`:`Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`;
+    return total;
+  };
+  window.calcPagePreset = function(r){ ui.calc.rate=r; const el=document.getElementById('calc-rate'); if(el) el.value=r; calcPageUpdate(); };
+  window.calcPageClear = function(){ ui.calc={itemIdx:'',w:'',h:'',rate:'',qty:1,disc:0,discp:0,sqft:true}; setPage('calc'); };
+  window.calcPageAddToBill = function(){
+    const total=calcPageUpdate(); if(!total){ alert('Rate එකක් දාන්න'); return; }
+    const c=ui.calc, sel=document.getElementById('calc-item');
+    const name=((sel&&sel.selectedOptions[0]?.text)||'Custom Rate').split(' — ')[0];
+    try{ const d=ui.draftBill; d.items.push({baseName:name,name:name+' (Calc)',w:c.w||'',h:c.h||'',rate:c.rate,qty:Number(c.qty)||1,price:total/(Number(c.qty)||1),manualRate:true}); setPage('newbill'); alert('Bill එකට වැටුණා — Rs. '+total.toFixed(2)); }catch(e){ alert('Bill එක Open කරලා ආයෙ Try කරන්න'); }
+  };
+  // Old modal button now just opens the new tab
+  window.radsRateCalc = function(){ setPage('calc'); };
+
+function render() {
     const appEl = document.getElementById('app');
     if (!ui.splashDone) {
       appEl.innerHTML = renderSplash();
@@ -3773,6 +3873,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
     let body = '';
     switch (ui.page) {
+      case 'calc': body = renderRateCalcPage(); break;
       case 'dashboard': body = renderDashboard(); break;
       case 'newbill': body = renderNewBill(); break;
       case 'yard': body = renderYardStock(); break;
@@ -3825,10 +3926,18 @@ window.withdrawMyTeaMoney = async (staffId) => {
       <div class="flex">
         ${pinnedSidebarHTML}
         <main class="flex-1 min-w-0 pb-10">
+          <div class="max-w-7xl mx-auto px-3 pt-3 flex gap-2 overflow-x-auto">
+            <button onclick="setPage('dashboard')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='dashboard'?'bg-black text-white border-black':'bg-white'}">🏠 Dashboard</button>
+            <button onclick="setPage('calc')" class="shrink-0 px-5 py-2.5 rounded-xl text-base font-black border-2 ${ui.page==='calc'?'bg-[#E31E24] text-white border-[#E31E24] shadow-lg scale-105':'bg-amber-300 border-amber-400'}">🧮 CALCULATOR</button>
+            <button onclick="setPage('newbill')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='newbill'?'bg-black text-white border-black':'bg-white'}">🧾 New Bill</button>
+            <button onclick="setPage('cashier')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='cashier'?'bg-black text-white border-black':'bg-white'}">💰 Cashier</button>
+            <button onclick="setPage('plates')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='plates'?'bg-black text-white border-black':'bg-white'}">🚘 Number Plate</button>
+          </div>
           ${body}
         </main>
       </div>
     `;
+    if(ui.page==='calc') setTimeout(()=>{ try{calcPageUpdate();}catch(e){} },0);
   }
 
 // V12 - SHOP TRUTH (updated 2026-12-07): Cashier A (Upper) සහ Cashier B (Counter3) විතරයි.
@@ -4942,9 +5051,13 @@ function pettyMarkup(){
 const RADS_RELEASE = '2026-11-23 සිට අලුත් ශේෂ සහ සියලු සේවකයන්ට Stock updates';
 let salesFilter={query:'',from:'',to:'',plate:false};
 function vehicleParts(value) {
-  const match=String(value||'').toUpperCase().match(/^(?:([A-Z]{1,2})-)?([A-Z]{0,3})\s*([0-9]{0,4})$/);
-  return match ? {province:match[1]||'',prefix:match[2],number:match[3]} : {province:'',prefix:'',number:''};
+  const v=String(value||'').toUpperCase().trim();
+  const old=v.match(/^(\d{1,3})-(\d{4})$/);
+  if(old) return {isOld:true, oldNumber:v, province:'',prefix:'',number:''};
+  const match=v.match(/^(?:([A-Z]{1,2})-)?([A-Z]{0,3})\s*([0-9]{0,4})$/);
+  return match ? {isOld:false, oldNumber:'', province:match[1]||'',prefix:match[2],number:match[3]} : {isOld:false, oldNumber:'', province:'',prefix:'',number:''};
 }
+function isOldPlate(value){ return /^\d{1,3}-\d{4}$/.test(String(value||'').trim()); }
 function salesSummary(state,{query,from,to,plate}) {
   const needle=query.trim().toLowerCase();
   const payments=new Map();
@@ -5692,9 +5805,9 @@ render = function(){
       const vehicle=vehicleParts(d.vehicle);
       d.branch='Medirigiriya'; d.title='';
       holder.innerHTML=`<div class="rads-top4"><button class="${d.paymentChoice==='plate'?'sel':''}" onclick="radsBillButton('plate')">Number Plate</button><button onclick="radsOpenPlates()">Plate History</button><button class="${d.paymentChoice==='paid'?'sel':''}" onclick="radsBillButton('paid')">Full Payment</button><button class="${d.paymentChoice==='unpaid'?'sel':''}" onclick="radsBillButton('unpaid')">No Payment</button></div>
-      ${plate?`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label>පළාත් කේතය<input id="rads-plate-province" maxlength="2" autocapitalize="characters" placeholder="NC" value="${txt(vehicle.province)}"></label>
+      ${plate?`<div class="flex gap-2 mb-2"><button type="button" id="rads-plate-mode-new" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-white':'bg-black text-white'}" onclick="d.plateMode='new';render();">අලුත් Plate (NC-AWB 2020)</button><button type="button" id="rads-plate-mode-old" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-black text-white':'bg-white'}" onclick="d.plateMode='old';render();">පරණ Plate (42-5432)</button></div>${(d.plateMode==='old'||vehicle.isOld)?`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label class="col-span-2">පරණ Number Plate<input id="rads-plate-old" maxlength="8" inputmode="numeric" placeholder="42-5432" value="${txt(vehicle.isOld?vehicle.oldNumber:'')}"></label><p class="col-span-2 text-[11px] text-gray-600 self-end">උදා: 42-5432, 250-1234 — ඉලක්කම් + - විතරයි. Auto - වැටෙනවා.</p>`:`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label>පළාත් කේතය<input id="rads-plate-province" maxlength="2" autocapitalize="characters" placeholder="NC" value="${txt(vehicle.province)}"></label>
       <label>අකුරු 2–3<input id="rads-plate-prefix" maxlength="3" autocapitalize="characters" placeholder="AWB" value="${txt(vehicle.prefix)}"></label>
-      <label>අංක 4<input id="rads-plate-number" maxlength="4" inputmode="numeric" placeholder="2020" value="${txt(vehicle.number)}"></label>
+      <label>අංක 4<input id="rads-plate-number" maxlength="4" inputmode="numeric" placeholder="2020" value="${txt(vehicle.number)}"></label>`}
       <label>Plate මිල (Rs.)<input id="rads-plate-price" type="number" min="0.01" step="0.01" value="${plate.price||''}"></label>
       <label>භාරදීමට පැය<input id="rads-plate-hours" type="number" min="0.01" max="8760" step="0.01" value="${txt(d.plateHours)}" placeholder="උදා: 2"></label></div>`:''}<label><input type="checkbox" id="rads-job"${d.createJob?' checked':''}> Bill එකට Job එකක් සාදන්න</label>
       <div class="rads-reason-only-box">
@@ -5711,17 +5824,32 @@ render = function(){
         document.getElementById('rads-plate-hours').oninput=e=>{d.plateHours=e.target.value;};
         const province=document.getElementById('rads-plate-province');
         const prefix=document.getElementById('rads-plate-prefix'), number=document.getElementById('rads-plate-number'), price=document.getElementById('rads-plate-price');
+        const oldInp=document.getElementById('rads-plate-old');
+        if(oldInp){
+          d.plateMode='old';
+          const fmtOld=()=>{
+            let digits=oldInp.value.replace(/[^0-9]/g,'').slice(0,7);
+            if(digits.length>3) digits=digits.slice(0,3)+'-'+digits.slice(3);
+            oldInp.value=digits;
+            d.vehicle=digits;
+            recalcBillLive();
+          };
+          oldInp.oninput=fmtOld;
+          oldInp.onkeydown=e=>handleBillEnter(e,'rads-plate-price');
+        }
         const updateVehicle=()=>{
+          if(!province) return;
           province.value=province.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,2);
           prefix.value=prefix.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3);
           number.value=number.value.replace(/[^0-9]/g,'').slice(0,4);
+          d.plateMode='new';
           d.vehicle=((province.value?province.value+'-':'')+prefix.value+' '+number.value).trim();
           recalcBillLive();
         };
-        province.oninput=prefix.oninput=number.oninput=updateVehicle;
+        if(province){ province.oninput=prefix.oninput=number.oninput=updateVehicle;
         province.onkeydown=e=>handleBillEnter(e,'rads-plate-prefix');
         prefix.onkeydown=e=>handleBillEnter(e,'rads-plate-number');
-        number.onkeydown=e=>handleBillEnter(e,'rads-plate-price');
+        number.onkeydown=e=>handleBillEnter(e,'rads-plate-price'); }
         const unitPrice=document.getElementById('draftBill_price_'+plateIndex);
         price.oninput=()=>{plate.price=Number(price.value||0);if(unitPrice)unitPrice.value=price.value;syncBillPreviewItems();};
         unitPrice?.addEventListener('input',()=>{price.value=unitPrice.value;});
