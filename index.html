@@ -782,7 +782,7 @@ window.radsRateCalc = function(){
   $('rc-item').onchange=e=>{ const r=rates[Number(e.target.value)]; if(!r) return; $('rc-rate').value=r.u10m||r.rate||r.u10p||''; $('rc-sqft').checked=!!r.isSqft; calc(); };
   window.radsRateCalcPreset=r=>{ $('rc-rate').value=r; calc(); };
   window.radsRateCalcClear=()=>{ ['rc-w','rc-h','rc-rate','rc-disc','rc-discp'].forEach(id=>$(id).value=''); $('rc-qty').value=1; calc(); };
-  window.radsRateCalcAddToBill=()=>{ const c=calc(); if(!c.total){ alert('Rate එකක් දාන්න'); return; } try{ const d=ui.draftBill; const name=(($('rc-item').selectedOptions[0]?.text||'Custom Rate')+'').split(' — ')[0]; d.items.push({baseName:name,name:name+' (Calc)',w:$('rc-w').value||'',h:$('rc-h').value||'',rate:c.rate,qty:c.qty,price:c.total/c.qty,manualRate:true}); m.remove(); render(); alert('Bill එකට වැටුණා — Rs. '+c.total.toFixed(2)); }catch(e){ alert('Bill එක Open කරලා ආයෙ Try කරන්න'); } };
+  window.radsRateCalcAddToBill_DISABLED=()=>{ const c=calc(); if(!c.total){ alert('Rate එකක් දාන්න'); return; } try{ const d=ui.draftBill; const name=(($('rc-item').selectedOptions[0]?.text||'Custom Rate')+'').split(' — ')[0]; d.items.push({baseName:name,name:name+' (Calc)',w:$('rc-w').value||'',h:$('rc-h').value||'',rate:c.rate,qty:c.qty,price:c.total/c.qty,manualRate:true}); m.remove(); render(); alert('Bill එකට වැටුණා — Rs. '+c.total.toFixed(2)); }catch(e){ alert('Bill එක Open කරලා ආයෙ Try කරන්න'); } };
   calc();
 };
 
@@ -3791,22 +3791,26 @@ window.withdrawMyTeaMoney = async (staffId) => {
   }
 
   
+
+  window.radsPlateMode = function(mode){ if(ui.draftBill){ ui.draftBill.plateMode=mode; } render(); };
+
   // ===== Calculator TAB - ලොකු වෙනම Tab එකක් උඩින්ම =====
   function renderRateCalcPage(){
     const c = ui.calc || (ui.calc = {itemIdx:'', w:'', h:'', rate:'', qty:1, disc:0, discp:0, sqft:true});
-    const rates = (typeof state!=='undefined' && state.rates) || (typeof RATE_CARD_ITEMS!=='undefined'?RATE_CARD_ITEMS:[]) || [];
-    const opts = rates.map((r,i)=>`<option value="${i}" ${String(c.itemIdx)===String(i)?'selected':''}>${txt(r.name||r.code||'Item')} — Rs.${r.u10m||r.rate||r.u10p||''} / ${r.isSqft?'Sqft':'Piece'}</option>`).join('');
+    const rates = (typeof cloudData!=='undefined' && cloudData.rates && cloudData.rates.length ? cloudData.rates : []) || (typeof RATE_CARD_ITEMS!=='undefined'?RATE_CARD_ITEMS:[]) || [];
+    const opts = rates.map((r,i)=>`<option value="${i}" ${String(c.itemIdx)===String(i)?'selected':''}>${txt(r.name||r.code||'Item')} — ${r.isSqft?('10-: Rs.'+(r.u10m??0)+' | 10+: Rs.'+(r.u10p??0)) : ('Rs.'+(r.u10m??r.rate??0))}</option>`).join('');
     return `<section class="max-w-5xl mx-auto p-3 sm:p-4 space-y-4">
       <div class="bg-gradient-to-r from-[#E31E24] to-red-700 text-white rounded-2xl p-4 sm:p-5 shadow">
         <h2 class="text-2xl sm:text-3xl font-black">🧮 CALCULATOR</h2>
         <p class="text-sm opacity-90 mt-1">Rate එකට අනුව ගාන බලාගන්න — හැමෝටම. Bill එකට වැටෙන්නේ නෑ, බලාගන්න විතරයි.</p>
+        <p class="text-xs mt-1 bg-black/20 rounded-lg px-2 py-1.5">📌 10 Sqft Rule: Item එකක් තෝරපු ගමන් — Sqft 10ට අඩු නම් 10- Rate, 10 හෝ වැඩි නම් 10+ Rate Auto වැටෙනවා. W / H වෙනස් කරපු ගමන් Rate එකත් Auto මාරු වෙනවා.</p>
       </div>
       <div class="bg-white rounded-2xl shadow border p-4 sm:p-5 space-y-4">
         <label class="block"><span class="text-sm font-black">Item / Rate Card</span>
-          <select id="calc-item" onchange="ui.calc.itemIdx=this.value; { const r=((typeof state!=='undefined'&&state.rates)||[])[Number(this.value)]; if(r){ ui.calc.rate=r.u10m||r.rate||r.u10p||''; ui.calc.sqft=!!r.isSqft; document.getElementById('calc-rate').value=ui.calc.rate; document.getElementById('calc-sqft').checked=ui.calc.sqft; } } calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-base font-bold mt-1"><option value="">Custom — අතින් Rate දාන්න</option>${opts}</select></label>
+          <select id="calc-item" onchange="ui.calc.itemIdx=this.value; calcPagePickRate(); calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-base font-bold mt-1"><option value="">Custom — අතින් Rate දාන්න</option>${opts}</select></label>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <label class="block"><span class="text-sm font-black">W (Ft)</span><input id="calc-w" type="number" step="0.01" inputmode="decimal" value="${txt(c.w)}" oninput="ui.calc.w=this.value;calcPageUpdate();" placeholder="උදා: 3" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
-          <label class="block"><span class="text-sm font-black">H (Ft)</span><input id="calc-h" type="number" step="0.01" inputmode="decimal" value="${txt(c.h)}" oninput="ui.calc.h=this.value;calcPageUpdate();" placeholder="උදා: 2" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">W (Ft)</span><input id="calc-w" type="number" step="0.01" inputmode="decimal" value="${txt(c.w)}" oninput="ui.calc.w=this.value;calcPagePickRate();calcPageUpdate();" placeholder="උදා: 3" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
+          <label class="block"><span class="text-sm font-black">H (Ft)</span><input id="calc-h" type="number" step="0.01" inputmode="decimal" value="${txt(c.h)}" oninput="ui.calc.h=this.value;calcPagePickRate();calcPageUpdate();" placeholder="උදා: 2" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
           <label class="block"><span class="text-sm font-black">Rate (Rs.)</span><input id="calc-rate" type="number" step="0.01" inputmode="decimal" value="${txt(c.rate)}" oninput="ui.calc.rate=this.value;calcPageUpdate();" placeholder="උදා: 180" class="w-full border-2 border-amber-400 bg-amber-50 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
           <label class="block"><span class="text-sm font-black">Qty</span><input id="calc-qty" type="number" step="1" inputmode="numeric" value="${txt(c.qty)}" oninput="ui.calc.qty=this.value;calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
           <label class="block"><span class="text-sm font-black">Discount (Rs.)</span><input id="calc-disc" type="number" step="0.01" value="${txt(c.disc)}" oninput="ui.calc.disc=this.value;calcPageUpdate();" class="w-full border-2 rounded-xl px-3 py-3 text-xl font-black mt-1"></label>
@@ -3822,29 +3826,96 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div id="calc-out" class="bg-amber-300 rounded-2xl p-4 sm:p-5 text-center font-black text-3xl sm:text-4xl">Total: Rs. 0.00</div>
         <p id="calc-break" class="text-sm sm:text-base text-center text-gray-600 font-bold"></p>
         <div class="grid grid-cols-2 gap-3">
-          <button onclick="calcPageAddToBill()" class="bg-black text-white rounded-xl py-3.5 text-base font-black">➕ Bill එකට දාන්න</button>
+          <button onclick="calcPageCopy()" class="bg-black text-white rounded-xl py-3.5 text-base font-black">📋 ගාන Copy කරන්න</button>
           <button onclick="calcPageClear()" class="border-2 rounded-xl py-3.5 text-base font-black">Clear</button>
         </div>
+        <div class="border-t-2 border-dashed pt-4 space-y-3">
+          <h3 class="text-lg font-black">🧾 Quotation — Cashier ට Print කරගන්න</h3>
+          <p class="text-xs text-gray-600">ඕන Item ටික එකින් එක Quotation එකට දාගන්න. මේක Print එකක් විතරයි — Bill / Cashier Balance එකට කිසිම දෙයක් වැටෙන්නේ නෑ.</p>
+          <label class="block"><span class="text-sm font-black">Customer නම (ඕන නම්)</span><input id="calc-q-cust" type="text" placeholder="Customer නම" oninput="ui.calcQ.cust=this.value;" class="w-full border-2 rounded-xl px-3 py-2.5 text-base font-bold mt-1"></label>
+          <button onclick="calcPageQuoteAdd()" class="w-full bg-emerald-600 text-white rounded-xl py-3 text-base font-black">➕ මේ Item එක Quotation එකට දාන්න</button>
+          <div id="calc-quote-list"></div>
+          <div id="calc-quote-total" class="bg-amber-300 rounded-xl p-3 text-center font-black text-2xl">Quotation Total: Rs. 0.00</div>
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="calcPageQuotePrint()" class="bg-[#E31E24] text-white rounded-xl py-3.5 text-base font-black">🖨️ Quotation Print</button>
+            <button onclick="calcPageQuoteClear()" class="border-2 rounded-xl py-3.5 text-base font-black">Quotation Clear</button>
+          </div>
+        </div>
+        <p class="text-xs text-center text-gray-500">⚠️ Calculator එක බලාගන්න විතරයි — Bill / Cashier Balance / Cloud එකට කිසිම දෙයක් Save වෙන්නේ නෑ.</p>
         <button onclick="setPage('newbill')" class="w-full bg-[#E31E24] text-white rounded-xl py-3 text-base font-black">🧾 New Bill එකට යන්න →</button>
       </div>
     </section>`;
   }
+  window.calcPagePickRate = function(){
+    const c=ui.calc||{}; if(c.itemIdx===''||c.itemIdx==null) return;
+    const rates=(typeof cloudData!=='undefined'&&cloudData.rates&&cloudData.rates.length?cloudData.rates:[]);
+    const r=rates[Number(c.itemIdx)]; if(!r) return;
+    c.sqft=!!r.isSqft;
+    if(r.isSqft){ const w=parseFloat(c.w)||0, h=parseFloat(c.h)||0, sqft=w*h; c.rate=(sqft>0 && sqft<10)?(r.u10m??0):(r.u10p??r.u10m??0); }
+    else { c.rate=r.u10m??r.rate??0; }
+    const re=document.getElementById('calc-rate'); if(re) re.value=c.rate;
+    const sq=document.getElementById('calc-sqft'); if(sq) sq.checked=c.sqft;
+  };
   window.calcPageUpdate = function(){
     const c = ui.calc || {};
     const w=parseFloat(c.w)||0, h=parseFloat(c.h)||0, rate=parseFloat(c.rate)||0, qty=parseFloat(c.qty)||0, disc=parseFloat(c.disc)||0, discp=parseFloat(c.discp)||0;
-    const area=c.sqft?(w*h):1, sub=area*rate*qty, dAmt=disc+(sub*discp/100), total=Math.max(0,sub-dAmt);
+    const rawArea=w*h, area=c.sqft?rawArea:1, sub=area*rate*qty, dAmt=disc+(sub*discp/100), total=Math.max(0,sub-dAmt);
     const out=document.getElementById('calc-out'), br=document.getElementById('calc-break');
     if(out) out.textContent='Total: Rs. '+total.toFixed(2);
-    if(br) br.textContent=c.sqft?`${w} × ${h} = ${area.toFixed(2)} sqft × Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`:`Rs.${rate} × ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`;
+    if(br) br.textContent=c.sqft?`${w} × ${h} = ${rawArea.toFixed(2)} sqft ${rawArea>0?(rawArea<10?' (10ට අඩු → 10- Rate Rs.'+(rate)+')':' (10+ → 10+ Rate Rs.'+(rate)+')'):''} × Qty ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`:`Rs.${rate} × Qty ${qty} = ${sub.toFixed(2)} - Discount ${dAmt.toFixed(2)}`;
     return total;
   };
   window.calcPagePreset = function(r){ ui.calc.rate=r; const el=document.getElementById('calc-rate'); if(el) el.value=r; calcPageUpdate(); };
   window.calcPageClear = function(){ ui.calc={itemIdx:'',w:'',h:'',rate:'',qty:1,disc:0,discp:0,sqft:true}; setPage('calc'); };
-  window.calcPageAddToBill = function(){
+  window.calcPageAddToBill = function(){ alert('Calculator එක බලාගන්න විතරයි — Bill එකට Auto වැටෙන්නේ නෑ. ගාන Copy කරලා New Bill එකේ අතින් දාන්න.'); };
+  // ===== Calculator Quotation - Print විතරයි, කිසිම Save / Balance වෙනසක් නෑ =====
+  window.calcPageQuoteRender = function(){
+    const q = ui.calcQ || (ui.calcQ = {cust:'', items:[]});
+    const list = document.getElementById('calc-quote-list'), tot = document.getElementById('calc-quote-total');
+    if(!list) return;
+    if(!q.items.length){ list.innerHTML='<p class="text-sm text-gray-500 text-center py-2">තවම Item නැහැ — උඩින් W / H / Rate දාලා “Quotation එකට දාන්න” ඔබන්න.</p>'; }
+    else {
+      list.innerHTML = q.items.map((it,i)=>`<div class="flex justify-between items-center border rounded-xl px-3 py-2 text-sm"><span><b>${it.name}</b><br><span class="text-gray-600">${it.detail}</span></span><span class="text-right"><b>Rs. ${it.total.toFixed(2)}</b><br><button onclick="calcPageQuoteRemove(${i})" class="text-red-600 font-black text-xs">✕ අයින් කරන්න</button></span></div>`).join('');
+    }
+    const total = q.items.reduce((s,it)=>s+it.total,0);
+    if(tot) tot.textContent='Quotation Total: Rs. '+total.toFixed(2);
+    const cust=document.getElementById('calc-q-cust'); if(cust && cust.value!==q.cust) cust.value=q.cust;
+  };
+  window.calcPageQuoteAdd = function(){
     const total=calcPageUpdate(); if(!total){ alert('Rate එකක් දාන්න'); return; }
-    const c=ui.calc, sel=document.getElementById('calc-item');
+    const c=ui.calc||{}; const sel=document.getElementById('calc-item');
     const name=((sel&&sel.selectedOptions[0]?.text)||'Custom Rate').split(' — ')[0];
-    try{ const d=ui.draftBill; d.items.push({baseName:name,name:name+' (Calc)',w:c.w||'',h:c.h||'',rate:c.rate,qty:Number(c.qty)||1,price:total/(Number(c.qty)||1),manualRate:true}); setPage('newbill'); alert('Bill එකට වැටුණා — Rs. '+total.toFixed(2)); }catch(e){ alert('Bill එක Open කරලා ආයෙ Try කරන්න'); }
+    const w=parseFloat(c.w)||0, h=parseFloat(c.h)||0, rate=parseFloat(c.rate)||0, qty=parseFloat(c.qty)||1;
+    const detail=c.sqft?`${w} × ${h} = ${(w*h).toFixed(2)} sqft × Rs.${rate} × Qty ${qty}`:`Rs.${rate} × Qty ${qty}`;
+    const q=ui.calcQ||(ui.calcQ={cust:'',items:[]}); q.items.push({name:name, detail:detail, total:total});
+    calcPageQuoteRender(); alert('Quotation එකට වැටුණා ✅\n'+name+' — Rs. '+total.toFixed(2));
+  };
+  window.calcPageQuoteRemove = function(i){ const q=ui.calcQ; if(!q) return; q.items.splice(i,1); calcPageQuoteRender(); };
+  window.calcPageQuoteClear = function(){ ui.calcQ={cust:'',items:[]}; calcPageQuoteRender(); };
+  window.calcPageQuotePrint = function(){
+    const q=ui.calcQ||{cust:'',items:[]}; if(!q.items.length){ alert('Print කරන්න Item එකක්වත් නෑ — මුලින් Quotation එකට Item දාන්න'); return; }
+    const total=q.items.reduce((s,it)=>s+it.total,0);
+    const rows=q.items.map((it,i)=>`<tr><td style="padding:8px;border-bottom:1px solid #ddd">${i+1}</td><td style="padding:8px;border-bottom:1px solid #ddd"><b>${it.name}</b><br><span style="font-size:12px;color:#555">${it.detail}</span></td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right"><b>Rs. ${it.total.toFixed(2)}</b></td></tr>`).join('');
+    const wnd=window.open('','_blank');
+    wnd.document.write(`<html><head><title>Quotation - ROSHAN ADVERTISING</title><style>body{font-family:Arial,sans-serif;max-width:700px;margin:20px auto;padding:20px}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:16px}@media print{.noprint{display:none}}</style></head><body>
+      <div style="text-align:center;border-bottom:3px solid #E31E24;padding-bottom:12px">
+        <h1>ROSHAN ADVERTISING SERVICES (PVT) LTD.</h1>
+        <p style="margin:4px 0;font-weight:bold">QUOTATION</p>
+        <p style="margin:4px 0;font-size:18px;font-weight:bold">📞 027 224 8828 / 074 225 1552</p>
+        <p style="margin:4px 0;font-size:13px">Date: ${new Date().toLocaleDateString('en-GB')} &nbsp;|&nbsp; Customer: ${q.cust||'-'}</p>
+      </div>
+      <table><thead><tr><th style="text-align:left;padding:8px;border-bottom:2px solid #000">#</th><th style="text-align:left;padding:8px;border-bottom:2px solid #000">Item</th><th style="text-align:right;padding:8px;border-bottom:2px solid #000">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="text-align:right;font-size:22px;font-weight:bold;margin-top:16px;border-top:2px solid #000;padding-top:10px">Total: Rs. ${total.toFixed(2)}</div>
+      <p style="margin-top:20px;font-size:13px;color:#555">* මේක Quotation එකක් විතරයි — Bill එකක් නෙවෙයි. මිල ගණන් තහවුරු කරගන්න අපව අමතන්න: 027 224 8828 / 074 225 1552</p>
+      <p style="font-size:13px">Thank You! - ROSHAN ADVERTISING</p>
+      <button class="noprint" onclick="window.print()" style="padding:12px 24px;font-size:16px;font-weight:bold;background:#E31E24;color:#fff;border:none;border-radius:8px;margin-top:10px">🖨️ Print</button>
+    </body></html>`);
+    wnd.document.close(); wnd.focus();
+  };
+  window.calcPageCopy = function(){
+    const total=calcPageUpdate(); const br=document.getElementById('calc-break')?.textContent||'';
+    const text='Total: Rs. '+total.toFixed(2)+' | '+br;
+    if(navigator.clipboard) navigator.clipboard.writeText(text).then(()=>alert('Copy වුණා ✅\n'+text)).catch(()=>alert(text)); else alert(text);
   };
   // Old modal button now just opens the new tab
   window.radsRateCalc = function(){ setPage('calc'); };
@@ -3937,7 +4008,7 @@ function render() {
         </main>
       </div>
     `;
-    if(ui.page==='calc') setTimeout(()=>{ try{calcPageUpdate();}catch(e){} },0);
+    if(ui.page==='calc') setTimeout(()=>{ try{calcPageUpdate();}catch(e){} try{calcPageQuoteRender();}catch(e){} },0);
   }
 
 // V12 - SHOP TRUTH (updated 2026-12-07): Cashier A (Upper) සහ Cashier B (Counter3) විතරයි.
@@ -5052,7 +5123,7 @@ const RADS_RELEASE = '2026-11-23 සිට අලුත් ශේෂ සහ ස�
 let salesFilter={query:'',from:'',to:'',plate:false};
 function vehicleParts(value) {
   const v=String(value||'').toUpperCase().trim();
-  const old=v.match(/^(\d{1,3})-(\d{4})$/);
+  const old=v.match(/^(\d{1,3})-(\d{0,4})$/);
   if(old) return {isOld:true, oldNumber:v, province:'',prefix:'',number:''};
   const match=v.match(/^(?:([A-Z]{1,2})-)?([A-Z]{0,3})\s*([0-9]{0,4})$/);
   return match ? {isOld:false, oldNumber:'', province:match[1]||'',prefix:match[2],number:match[3]} : {isOld:false, oldNumber:'', province:'',prefix:'',number:''};
@@ -5805,7 +5876,7 @@ render = function(){
       const vehicle=vehicleParts(d.vehicle);
       d.branch='Medirigiriya'; d.title='';
       holder.innerHTML=`<div class="rads-top4"><button class="${d.paymentChoice==='plate'?'sel':''}" onclick="radsBillButton('plate')">Number Plate</button><button onclick="radsOpenPlates()">Plate History</button><button class="${d.paymentChoice==='paid'?'sel':''}" onclick="radsBillButton('paid')">Full Payment</button><button class="${d.paymentChoice==='unpaid'?'sel':''}" onclick="radsBillButton('unpaid')">No Payment</button></div>
-      ${plate?`<div class="flex gap-2 mb-2"><button type="button" id="rads-plate-mode-new" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-white':'bg-black text-white'}" onclick="d.plateMode='new';render();">අලුත් Plate (NC-AWB 2020)</button><button type="button" id="rads-plate-mode-old" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-black text-white':'bg-white'}" onclick="d.plateMode='old';render();">පරණ Plate (42-5432)</button></div>${(d.plateMode==='old'||vehicle.isOld)?`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label class="col-span-2">පරණ Number Plate<input id="rads-plate-old" maxlength="8" inputmode="numeric" placeholder="42-5432" value="${txt(vehicle.isOld?vehicle.oldNumber:'')}"></label><p class="col-span-2 text-[11px] text-gray-600 self-end">උදා: 42-5432, 250-1234 — ඉලක්කම් + - විතරයි. Auto - වැටෙනවා.</p>`:`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label>පළාත් කේතය<input id="rads-plate-province" maxlength="2" autocapitalize="characters" placeholder="NC" value="${txt(vehicle.province)}"></label>
+      ${plate?`<div class="flex gap-2 mb-2"><button type="button" id="rads-plate-mode-new" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-white':'bg-black text-white'}" onclick="radsPlateMode('new')">අලුත් Plate (NC-AWB 2020)</button><button type="button" id="rads-plate-mode-old" class="px-3 py-1.5 rounded-lg text-xs font-black border ${vehicle.isOld?'bg-black text-white':'bg-white'}" onclick="radsPlateMode('old')">පරණ Plate (42-5432)</button></div>${(d.plateMode==='old'||vehicle.isOld)?`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label class="col-span-2">පරණ Number Plate<input id="rads-plate-old" maxlength="8" inputmode="numeric" placeholder="42-5432" value="${txt(vehicle.isOld?vehicle.oldNumber:'')}"></label><p class="col-span-2 text-[11px] text-gray-600 self-end">උදා: 42-5432, 250-1234 — ඉලක්කම් + - විතරයි. Auto - වැටෙනවා.</p>`:`<div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><label>පළාත් කේතය<input id="rads-plate-province" maxlength="2" autocapitalize="characters" placeholder="NC" value="${txt(vehicle.province)}"></label>
       <label>අකුරු 2–3<input id="rads-plate-prefix" maxlength="3" autocapitalize="characters" placeholder="AWB" value="${txt(vehicle.prefix)}"></label>
       <label>අංක 4<input id="rads-plate-number" maxlength="4" inputmode="numeric" placeholder="2020" value="${txt(vehicle.number)}"></label>`}
       <label>Plate මිල (Rs.)<input id="rads-plate-price" type="number" min="0.01" step="0.01" value="${plate.price||''}"></label>
@@ -5829,7 +5900,7 @@ render = function(){
           d.plateMode='old';
           const fmtOld=()=>{
             let digits=oldInp.value.replace(/[^0-9]/g,'').slice(0,7);
-            if(digits.length>3) digits=digits.slice(0,3)+'-'+digits.slice(3);
+            if(digits.length>4) digits=digits.slice(0,digits.length-4)+'-'+digits.slice(-4);
             oldInp.value=digits;
             d.vehicle=digits;
             recalcBillLive();
