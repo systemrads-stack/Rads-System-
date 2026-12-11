@@ -901,6 +901,11 @@ window.render = render;
     const me = cloudData.staff.find(x => x.id === ui.user.id);
     if (!me) return;
     me.tel = document.getElementById('prof_tel').value.trim();
+    const waEl=document.getElementById('prof_whatsapp'); if(waEl) me.whatsapp=waEl.value.trim();
+    const exEl=document.getElementById('prof_experience'); if(exEl) me.experience=exEl.value.trim();
+    const jtEl=document.getElementById('prof_jobtype'); if(jtEl) me.jobType=jtEl.value.trim();
+    const jsEl=document.getElementById('prof_jobstarts'); if(jsEl) me.jobStarts=jsEl.value.trim();
+    if(me.isFamily){ const bn=document.getElementById('prof_bankname'); if(bn) me.bankName=bn.value.trim(); const ba=document.getElementById('prof_bankacc'); if(ba) me.bankAccount=ba.value.trim(); const bb=document.getElementById('prof_bankbranch'); if(bb) me.bankBranch=bb.value.trim(); }
     me.email = document.getElementById('prof_email').value.trim();
     me.addr = document.getElementById('prof_addr').value.trim();
     if (!me.isFamily) {
@@ -1108,7 +1113,7 @@ window.render = render;
     const el3=document.getElementById('chit_items_total'); if(el3) el3.innerText='Rs. '+itemsTotal.toLocaleString();
   };
 
-  window.radsChitSlotOf = (c) => { const n=Number(c.slot||0); if(n>=1&&n<=12) return n; return 0; };
+  window.radsChitSlotOf = (c) => { const n=Number(c.slot||0); if(n>=1&&n<=window.radsChitMax()) return n; return 0; };
   window.radsChitIsActive = (c) => { const s=c.status||'Pending'; return !['Finished','Cancelled','Deleted'].includes(s); };
   window.radsChitOccupied = () => { const m={}; (cloudData.chits||[]).forEach(c=>{ if(window.radsChitIsActive(c)){ const s=window.radsChitSlotOf(c); if(s) m[s]=c; } }); return m; };
   window.radsChitStaffOptions = () => (cloudData.staff||[]).filter(s=>!s.disabled).map(s=>`<option value="${txt(s.id)}">${txt(s.name)}${s.role?' - '+txt(s.role):''}</option>`).join('');
@@ -1150,8 +1155,8 @@ window.render = render;
     const meId=ui.user?.id||''; const meName=(ui.user?.name||'').trim().toLowerCase();
     const mine=(c)=>{ const ids=c.toIds||(c.toId?[c.toId]:[]); return ids.includes(meId) || (c.toNames||[]).some(n=>String(n||'').trim().toLowerCase()===meName) || String(c.to||'').trim().toLowerCase()===meName; };
     const chits=[...(cloudData.chits||[])].filter(c=>c.status!=='Deleted').sort((a,b)=>(window.radsChitSlotOf(a)||99)-(window.radsChitSlotOf(b)||99));
-    review.innerHTML=`<h2>🧾 Chit - අංකයක් තෝරන්න</h2>
-    <div class="grid grid-cols-4 gap-2 mb-3">${Array.from({length:12},(_,k)=>{ const n=k+1; const c=occ[n]; const free=!c; return `<button type="button" onclick="radsChitPickSlot(${n})" class="py-3 rounded-xl text-sm font-black border-2 ${free?'bg-emerald-500 text-white border-emerald-600':'bg-red-500 text-white border-red-600'}">Chit ${String(n).padStart(2,'0')}<div class="text-[9px] font-bold">${free?'Free':'Occupied'}</div></button>`; }).join('')}</div>
+    review.innerHTML=`<h2>🧾 Chit - අංකයක් තෝරන්න</h2>${isBossOrFamily(ui.user)?`<button onclick=\"radsSetChitMax()\" class=\"bg-black text-white px-3 py-1.5 rounded-xl text-xs font-black mb-2\">⚙️ Chit අංක ගාන වෙනස් කරන්න (Family) — දැන් ${window.radsChitMax()}</button>`:''}
+    <div class="grid grid-cols-4 gap-2 mb-3">${Array.from({length:window.radsChitMax()},(_,k)=>{ const n=k+1; const c=occ[n]; const free=!c; return `<button type="button" onclick="radsChitPickSlot(${n})" class="py-3 rounded-xl text-sm font-black border-2 ${free?'bg-emerald-500 text-white border-emerald-600':'bg-red-500 text-white border-red-600'}">Chit ${String(n).padStart(2,'0')}<div class="text-[9px] font-bold">${free?'Free':'Occupied'}</div></button>`; }).join('')}</div>
     <p class="text-[11px] text-gray-600 mb-2">🟢 Free = දාන්න පුළුවන් &nbsp; 🔴 Occupied = Finish / Delete වෙනකන් දාන්න බැහැ</p>
     <h3 class="font-black text-sm mb-1">📋 තියෙන Chit (${chits.length})</h3>
     <input id="chit_search" oninput="radsFilterChits()" placeholder="Chit අංකය / Customer නම ගහන්න... Chit 05" class="w-full border rounded-lg p-2 text-xs mb-2"/>
@@ -1182,7 +1187,7 @@ window.render = render;
   };
   window.radsSendChit = async () => {
     const d=ui.chitDraft; if(!d) return;
-    const slot=Number(d.slot||0); if(!(slot>=1&&slot<=12)) return alert('අංකයක් තෝරන්න.');
+    const slot=Number(d.slot||0); if(!(slot>=1&&slot<=window.radsChitMax())) return alert('අංකයක් තෝරන්න.');
     const occ=window.radsChitOccupied(); if(occ[slot]) return alert('Chit '+String(slot).padStart(2,'0')+' දැනට පිරී ඇත. Finish වෙනකන් දාන්න බැහැ.');
     const to1=document.getElementById('chit_to1')?.value||''; const to2=document.getElementById('chit_to2')?.value||'';
     if(!to1) return alert('Chit යවන කෙනා තෝරන්න.');
@@ -1193,7 +1198,7 @@ window.render = render;
     const no='Chit '+String(slot).padStart(2,'0');
     try{
       await commitUpdate('Chit Sent '+no,(state,actor)=>{
-        const occ2={}; (state.chits||[]).forEach(c=>{ const s=Number(c.slot||0); const st=c.status||'Pending'; if(s>=1&&s<=12&&!['Finished','Cancelled','Deleted'].includes(st)) occ2[s]=c; });
+        const occ2={}; (state.chits||[]).forEach(c=>{ const s=Number(c.slot||0); const st=c.status||'Pending'; if(s>=1&&s<=window.radsChitMax()&&!['Finished','Cancelled','Deleted'].includes(st)) occ2[s]=c; });
         if(occ2[slot]) throw Error(no+' දැනට පිරී ඇත. Finish වෙනකන් දාන්න බැහැ.');
         const ids=[to1,to2].filter(Boolean); const names=ids.map(id=>{ const s=(state.staff||[]).find(x=>x.id===id); return s?s.name:id; });
         const cleanItems=items.map(it=>({name:(it.name||'').trim(), size:String(it.size||'').trim(), sizeUnit:it.sizeUnit||'inches', note:(it.note||'').trim(), price:Number(it.price||0), qty:1}));
@@ -2267,7 +2272,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   <span class="text-white">ROSHAN</span><span class="text-red-300">ADVERTISING</span>
                 </div>
                 <div class="text-[10px] text-gray-300 mt-0.5">${u.id} • ${u.name} (${u.role})</div>
-                <div class="mt-0.5"><button onclick="setPage('codes')" title="Section Codes බලන්න - අවුලක් තියෙන තැනේ Code එක කියන්න" class="bg-amber-400 text-black px-3 py-1.5 rounded-lg text-sm font-black ring-2 ring-white/50 shadow">📍 SECTION ${sec.code} · ${sec.name}</button></div>
+                <div class="mt-0.5"><button onclick="radsOpenDetailsWithMe()" class="bg-amber-400 text-black px-2 py-1 rounded-lg text-[11px] font-black shadow">👤 Details with Me</button></div>
               </div>
             </div>
           </div>
@@ -2319,6 +2324,43 @@ window.withdrawMyTeaMoney = async (staffId) => {
     `;
   }
 
+
+  window.radsChitMax = () => { const n=Number(cloudData.chitMaxSlots||0); return (n>=1&&n<=99)?n:12; };
+  window.radsChitMy = () => { const u=ui.user||{}; return (cloudData.chits||[]).filter(c=>c.status!=='Deleted').filter(c=>{ const ids=c.toIds||(c.toId?[c.toId]:[]); const names=c.toNames||(c.to?[c.to]:[]); const me=(u.name||'').trim().toLowerCase(); return ids.includes(u.id)||String(c.orderedById||'')===u.id||String(c.from||'')===u.name||names.some(n=>String(n||'').trim().toLowerCase()===me); }); };
+  window.radsMyChitsHTML = () => { const mine=window.radsChitMy(); const active=mine.filter(c=>window.radsChitIsActive(c)); return `<div class="bg-white rounded-2xl p-5 shadow border space-y-3"><div class="flex justify-between items-center"><h3 class="font-black text-sm">🧾 මට වැටුණු Chit (${active.length})</h3><button onclick="radsOpenChits()" class="bg-[#E31E24] text-white px-3 py-1.5 rounded-xl text-xs font-black">🧾 Chit බලන්න</button></div>${active.length?active.slice(0,8).map(c=>chitCardHTML(c)).join(''):`<p class="text-xs text-gray-500">දැනට මට Chit නැහැ.</p>`}</div>`; };
+  window.radsStockAlertHTML = () => { const u=ui.user||{}; if(isBossOrFamily(u)||['Account','Cashier','Cashire','Management'].includes(u.role)) return ''; const items=[...(cloudData.stock||[])].filter(s=>!s.archived).map(s=>({...s, rem:Number(s.bought||0)-Number(s.used||0)})).sort((a,b)=>a.rem-b.rem); if(!items.length) return ''; return `<div class="bg-white rounded-2xl p-5 shadow border space-y-2"><h3 class="font-black text-sm">📦 Stock Alert — ඉතුරු Materials (${items.length})</h3><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${items.map(s=>`<div class="border rounded-xl p-2 ${s.rem<=1?'bg-red-50 border-red-300':'bg-emerald-50'}"><div class="text-xs font-black">${txt(s.name)}</div><div class="text-[11px] text-gray-600">${txt(s.cat||'')}</div><div class="text-sm font-black ${s.rem<=1?'text-red-700':'text-emerald-800'}">${s.rem} ${txt(s.unit||'')} ${s.rem<=1?'⚠️ LOW':''}</div></div>`).join('')}</div></div>`; };
+  window.radsCompanyInfo = () => cloudData.companyInfo||{};
+  window.radsAnniversaryYears = () => { const y=Number(window.radsCompanyInfo().anniversaryYear||0); if(!y) return 0; return Math.max(0, new Date().getFullYear()-y); };
+  window.radsSetChitMax = async () => { if(!isBossOrFamily(ui.user)) return alert('Family ට විතරයි.'); const v=prompt('Chit අංක කීයක් ඕනද? (දැන්: '+window.radsChitMax()+')', window.radsChitMax()); if(v===null) return; const n=Number(v); if(!Number.isInteger(n)||n<1||n>99) return alert('1 - 99 අතර අංකයක් දාන්න.'); try{ await commitUpdate('Chit slots updated',(state)=>{ state.chitMaxSlots=n; }); radsOpenChits(); }catch(e){ alert(e.message); } };
+  window.radsSetAnniversary = async () => { if(!isBossOrFamily(ui.user)) return alert('Family ට විතරයි.'); const cur=window.radsCompanyInfo().anniversaryYear||''; const v=prompt('Company එක පටන් ගත්ත අවුරුද්ද (උදා: 2001)', cur); if(v===null) return; const y=Number(v); if(!Number.isInteger(y)||y<1900||y>new Date().getFullYear()) return alert('වලංගු අවුරුද්දක් දාන්න.'); try{ await commitUpdate('Anniversary year updated',(state)=>{ (state.companyInfo||={}); state.companyInfo.anniversaryYear=y; }); radsOpenDetailsWithMe(); }catch(e){ alert(e.message); } };
+  window.radsOpenDetailsWithMe = () => {
+    const u=ui.user||{}; const me=(cloudData.staff||[]).find(s=>s.id===u.id)||u;
+    const exp=String(me.experience||'').trim()||(me.regDate?Math.max(0,Math.floor((new Date()-new Date(me.regDate))/(365.25*24*60*60*1000)))+' Years':'—');
+    const jobStarts=String(me.jobStarts||'').trim()||String((cloudData.jobs||[]).filter(j=>j.creatorId===u.id).length||'0');
+    const tel=String(me.tel||'').trim(); const wa=String(me.whatsapp||me.tel||'').trim();
+    const waDigits=wa.replace(/[^0-9]/g,''); const waLink=waDigits?(waDigits.startsWith('0')?'94'+waDigits.slice(1):waDigits):'';
+    const fam=(cloudData.staff||[]).filter(s=>s.isFamily&&!s.disabled);
+    const bankLines=fam.map(s=>{ if(!s.bankName&&!s.bankAccount) return ''; return `<div class="border-t py-1"><b>${txt(s.name)}</b> — ${txt(s.bankName||'-')} | Acc: ${txt(s.bankAccount||'-')} | Branch: ${txt(s.bankBranch||'-')}</div>`; }).filter(Boolean);
+    const ann=window.radsAnniversaryYears();
+    review.innerHTML=`<div class="max-w-2xl mx-auto text-center space-y-3">
+      <p class="text-[11px] font-black tracking-widest text-gray-500">DETAILS WITH ME</p>
+      <h2 class="text-2xl font-black">🏢 My Section Office</h2>
+      ${me.photo?`<img src="${me.photo}" class="w-32 h-32 rounded-full object-cover border-4 border-[#E31E24] mx-auto"/>`:`<div class="w-32 h-32 rounded-full bg-black text-white flex items-center justify-center font-black text-4xl mx-auto">${txt((me.name||'?').charAt(0))}</div>`}
+      <div><div class="text-2xl font-black">${txt(me.name||'')}</div><div class="text-xs font-bold text-gray-500">${txt(me.id||'')} • ${txt(me.role||'')} • ${txt(me.sector||'')}</div></div>
+      <div class="grid grid-cols-2 gap-2 text-left">
+        <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">FULL NAME</div><div class="font-black">${txt(me.name||'')}</div></div>
+        <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">EXPERIENCE</div><div class="font-black">${txt(exp)}</div></div>
+        <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">JOB TYPE & JOB STARTS</div><div class="font-black">${txt(me.jobType||me.role||'')} • ${txt(jobStarts)} Starts</div></div>
+        <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">EMAIL</div><div class="font-black break-all">${txt(me.email||'—')}</div></div>
+      </div>
+      <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4"><div class="text-[11px] font-black text-emerald-800">📲 WHATSAPP & TEL</div><div class="text-2xl font-black mt-1">${wa?`<a href="https://wa.me/${waLink}" class="text-emerald-700 underline">💬 ${txt(wa)}</a>`:''}${tel&&tel!==wa?`<div class="mt-1"><a href="tel:${tel.replace(/[^0-9+]/g,'')}" class="underline">📞 ${txt(tel)}</a></div>`:tel?`<div class="mt-1"><a href="tel:${tel.replace(/[^0-9+]/g,'')}" class="underline">📞 ${txt(tel)}</a></div>`:''}${!wa&&!tel?'—':''}</div></div>
+      <div class="bg-red-50 border-2 border-red-400 rounded-2xl p-4"><div class="text-[11px] font-black text-red-800">☎️ HOTLINE</div><a href="tel:0272248828" class="text-3xl font-black text-red-700">0272 248 828</a></div>
+      ${isBossOrFamily(u)?`<div class="bg-amber-50 border rounded-2xl p-3 text-left"><div class="flex justify-between"><b class="text-sm">🏦 Online Transfer</b><span class="text-[10px] font-bold text-gray-500">Family Only</span></div>${bankLines.length?bankLines.join(''):`<p class="text-xs text-gray-500 mt-1">Bank විස්තර නැහැ — Family Profile එකේ දාන්න.</p>`}</div>`:''}
+      <div class="bg-black text-white rounded-2xl p-4"><div class="text-sm font-black">🎉 ${ann?ann+'th Anniversary':'Anniversary'}</div><div class="text-xs text-gray-300 mt-1">${ann?`Company එකට අවුරුදු ${ann}ක් — Year to Year Auto Count`:'අවුරුද්ද Family දාන්න ඕන'} ${isBossOrFamily(u)?`<button onclick="radsSetAnniversary()" class="underline font-black ml-1">✏️ Edit (Family)</button>`:''}</div></div>
+      <div class="rads-actions"><button type="button" data-close>වසන්න</button></div></div>`;
+    review.querySelector('[data-close]').onclick=()=>review.close();
+    if(!review.open) review.showModal();
+  };
   function renderDashboard() {
     const u = ui.user;
     const designerMode = isDesignerOnly(u);
@@ -2407,6 +2449,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
               `;
             }).join('')}
           </div>
+          ${window.radsMyChitsHTML()}
+          ${window.radsStockAlertHTML()}
         </div>
       `;
     }
@@ -2504,6 +2548,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </div>
           `).join('')}
         </div>
+        ${window.radsMyChitsHTML()}
+        ${window.radsStockAlertHTML()}
       </div>
     `;
   }
@@ -3669,7 +3715,14 @@ window.withdrawMyTeaMoney = async (staffId) => {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div><label class="font-black block mb-1">📲 WhatsApp Number</label><input id="prof_tel" type="text" value="${u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">📲 WhatsApp Number (Profile එකේ පේනවා)</label><input id="prof_whatsapp" type="text" value="${u.whatsapp || u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">📞 Tel Number (Profile එකේ පේනවා)</label><input id="prof_tel" type="text" value="${u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">⭐ Experience (උදා: 5 Years)</label><input id="prof_experience" type="text" value="${u.experience || ''}" placeholder="උදා: 5 Years" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">💼 Job Type</label><input id="prof_jobtype" type="text" value="${u.jobType || u.role || ''}" placeholder="උදා: Designer" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">🚀 Job Starts Count</label><input id="prof_jobstarts" type="number" value="${u.jobStarts || ''}" placeholder="උදා: 120" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          ${u.isFamily ? `<div><label class="font-black block mb-1">🏦 Bank Name (Family Only)</label><input id="prof_bankname" type="text" value="${u.bankName || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">🏦 Account Number (Family Only)</label><input id="prof_bankacc" type="text" value="${u.bankAccount || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">🏦 Branch (Family Only)</label><input id="prof_bankbranch" type="text" value="${u.bankBranch || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>` : ''}
           <div><label class="font-black block mb-1">📧 Email Address</label><input id="prof_email" type="email" value="${u.email || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
           ${!u.isFamily ? `
             <div><label class="font-black block mb-1">🎂 Birthday</label><input id="prof_bday" type="date" value="${u.bday || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
