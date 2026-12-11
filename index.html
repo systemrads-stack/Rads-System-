@@ -900,7 +900,7 @@ window.render = render;
   window.saveProfileDetails = async () => {
     const me = cloudData.staff.find(x => x.id === ui.user.id);
     if (!me) return;
-    me.tel = document.getElementById('prof_tel').value.trim();
+    const telEl=document.getElementById('prof_tel'); if(telEl) me.tel=telEl.value.trim();
     const waEl=document.getElementById('prof_whatsapp'); if(waEl) me.whatsapp=waEl.value.trim();
     const exEl=document.getElementById('prof_experience'); if(exEl) me.experience=exEl.value.trim();
     const jtEl=document.getElementById('prof_jobtype'); if(jtEl) me.jobType=jtEl.value.trim();
@@ -1212,14 +1212,15 @@ window.render = render;
   };
   window.radsBillFromChit = (chitId) => {
     const c=(cloudData.chits||[]).find(x=>x.id===chitId); if(!c) return alert('Chit එක හමු වුණේ නැහැ.');
-    // Order එකේ තිබ්බ ඔක්කොම Bill එකට Automatically Fill - Item, W, H, Rate, Qty, Unit Price, Service Charge, Service Note, Advance ඔක්කොම
-    const items=(c.items||[]).length?JSON.parse(JSON.stringify(c.items)).map(it=>({baseName:it.baseName||it.name, name:it.name||it.baseName, qty:it.qty||1, price:it.price||0, w:it.w||'', h:it.h||'', rate:it.rate||'', manualRate:!!it.manualRate, manualPrice:!!it.manualPrice})): [{baseName:'', w:'', h:'', rate:'', manualRate:false, name:'', qty:1, price:0}];
-    ui.draftBill={customer:c.customer||'', custPhone:'', date:(c.date||getColomboDate()), cashier:ui.user.name, floor:ui.selectedCashierFloor, payMethod:'Cash', items, pending:false, serviceCharge:Number(c.serviceCharge||0), serviceNote:c.serviceNote||c.details||'', advance:Number(c.advance||0), fromChitId:c.id, fromChitNo:c.no, orderedBy:c.orderedBy||c.from||''};
+    const parseSize=(raw)=>{ const s=String(raw||'').trim(); const m=s.match(/(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)/); if(m) return {w:m[1],h:m[2]}; return {w:'',h:''}; };
+    const items=(c.items||[]).length?JSON.parse(JSON.stringify(c.items)).map(it=>{ const sz=parseSize(it.size||''); return {baseName:it.baseName||it.name, name:it.name||it.baseName, qty:it.qty||1, price:it.price||0, w:it.w||sz.w, h:it.h||sz.h, rate:it.rate||'', size:String(it.size||'').trim(), sizeUnit:it.sizeUnit||'inches', note:String(it.note||'').trim(), manualRate:!!it.manualRate, manualPrice:true}; }): [{baseName:'', w:'', h:'', rate:'', manualRate:false, name:'', qty:1, price:0, size:'', sizeUnit:'inches', note:''}];
+    const itemNotes=items.map(it=>it.note?`${it.name||'Item'}: ${it.note}`:'').filter(Boolean);
+    const chitNote=[...itemNotes, String(c.serviceNote||c.details||'').trim()].filter(Boolean).join(' | ');
+    ui.draftBill={customer:c.customer||'', custPhone:'', date:(c.date||getColomboDate()), cashier:ui.user.name, floor:ui.selectedCashierFloor, payMethod:'Cash', items, pending:false, serviceCharge:Number(c.serviceCharge||0), serviceNote:chitNote, chitNote, advance:Number(c.advance||0), fromChitId:c.id, fromChitNo:c.no, orderedBy:c.orderedBy||c.from||''};
     if(review.open) review.close();
     setPage('newbill');
-    setTimeout(()=>{ alert(`🧾 ${c.no} Chit එක Bill එකට ගත්තා - Order දැම්මේ: ${c.orderedBy||c.from||''}\n - Item, Rate, Price, Service Charge, Advance ඔක්කොම Fill වුණා. Bill ඔබපු ගමන් මේ Chit එක නැති වෙනවා.`); },100);
+    setTimeout(()=>{ alert(`🧾 ${c.no} Bill එකට ගත්තා.`); },100);
   };
-
 
   // ---- EXTRA ITEMS CATALOG - Code එකත් එක්ක ----
   window.radsExtraItemsSeed = () => {
@@ -2353,7 +2354,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
         <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">JOB TYPE & JOB STARTS</div><div class="font-black">${txt(me.jobType||me.role||'')} • ${txt(jobStarts)} Starts</div></div>
         <div class="bg-gray-50 border rounded-xl p-3"><div class="text-[10px] font-black text-gray-500">EMAIL</div><div class="font-black break-all">${txt(me.email||'—')}</div></div>
       </div>
-      <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4"><div class="text-[11px] font-black text-emerald-800">📲 WHATSAPP & TEL</div><div class="text-2xl font-black mt-1">${wa?`<a href="https://wa.me/${waLink}" class="text-emerald-700 underline">💬 ${txt(wa)}</a>`:''}${tel&&tel!==wa?`<div class="mt-1"><a href="tel:${tel.replace(/[^0-9+]/g,'')}" class="underline">📞 ${txt(tel)}</a></div>`:tel?`<div class="mt-1"><a href="tel:${tel.replace(/[^0-9+]/g,'')}" class="underline">📞 ${txt(tel)}</a></div>`:''}${!wa&&!tel?'—':''}</div></div>
+      <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4"><div class="text-[11px] font-black text-emerald-800">📞 OFFICE NUMBER</div><div class="text-2xl font-black mt-1">${wa?`<a href="https://wa.me/${waLink}" class="text-emerald-700 underline">💬 ${txt(wa)}</a> <a href="tel:${wa.replace(/[^0-9+]/g,'')}" class="underline">📞 ${txt(wa)}</a>`:''}${!wa?'—':''}</div></div>
       <div class="bg-red-50 border-2 border-red-400 rounded-2xl p-4"><div class="text-[11px] font-black text-red-800">☎️ HOTLINE</div><a href="tel:0272248828" class="text-3xl font-black text-red-700">0272 248 828</a></div>
       ${isBossOrFamily(u)?`<div class="bg-amber-50 border rounded-2xl p-3 text-left"><div class="flex justify-between"><b class="text-sm">🏦 Online Transfer</b><span class="text-[10px] font-bold text-gray-500">Family Only</span></div>${bankLines.length?bankLines.join(''):`<p class="text-xs text-gray-500 mt-1">Bank විස්තර නැහැ — Family Profile එකේ දාන්න.</p>`}</div>`:''}
       <div class="bg-black text-white rounded-2xl p-4"><div class="text-sm font-black">🎉 ${ann?ann+'th Anniversary':'Anniversary'}</div><div class="text-xs text-gray-300 mt-1">${ann?`Company එකට අවුරුදු ${ann}ක් — Year to Year Auto Count`:'අවුරුද්ද Family දාන්න ඕන'} ${isBossOrFamily(u)?`<button onclick="radsSetAnniversary()" class="underline font-black ml-1">✏️ Edit (Family)</button>`:''}</div></div>
@@ -2390,7 +2391,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
                 </div>
               </div>
               <div class="flex gap-2">
-                <button onclick="setPage('printqueue')" class="bg-[#E31E24] text-white px-3 py-1.5 rounded-xl text-xs font-black">🖨️ Send Print Order</button>
                 <button onclick="setPage('profile')" class="bg-gray-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold">👤 Profile</button>
               </div>
             </div>
@@ -2441,9 +2441,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
                         ${j.steps[step] ? '✅' : '⬜'} ${step === 'JobComplete' ? 'Finish Job (අවසන්)' : step}
                       </button>
                     `).join('')}
-                    <button onclick="ui.draftPrint.jobId='${j.id}'; setPage('printqueue');" class="bg-amber-500 text-black px-2.5 py-1 rounded-lg text-xs font-black ml-auto">
-                      🖨️ Send to Print Room
-                    </button>
                   </div>
                 </div>
               `;
@@ -2568,8 +2565,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
           <div class="lg:col-span-7 bg-white p-4 rounded-2xl shadow border space-y-3">
             <div class="flex justify-between items-center border-b pb-2">
               <span class="font-black text-sm">🧾 NEW BILL (${nextBillNo})</span>
-              <span class="text-xs font-bold text-[#E31E24]">Auto / Manual Rate • Enter Key Ready ↵</span>
-            </div>
+              </div>
 
             <datalist id="clients_list">
               ${(cloudData.clientsDir || []).map(c => `<option value="${txt(c.name)}">${txt(c.phone)}</option>`).join('')}
@@ -2597,7 +2593,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   onchange="ui.draftBill.date=this.value; render();"
                   max="${getColomboDate()}"
                   class="w-full border rounded-lg px-2 py-1.5 text-xs font-black bg-blue-50" />
-                <div class="text-[9px] text-gray-500">අද නම් අද දිනේ, ඊයේ Bill එකක් නම් ඊයේ දිනේ තෝරන්න. Total එක ඒ දිනටම එකතු වෙනවා.</div>
               </div>
               <div>
                 <label class="text-[11px] font-bold">Payment Mode</label>
@@ -2610,11 +2605,8 @@ window.withdrawMyTeaMoney = async (staffId) => {
               </div>
             </div>
 
-            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
-                <label class="text-xs font-black">💰 මේ Bill එකේ සල්ලි යන Cashier එක:</label>
-                <span class="border rounded-lg px-2 py-1.5 text-xs font-black bg-emerald-50">🔒 ${billCashierLabel(normalizeFloor(d.floor||ui.selectedCashierFloor))} — Login වුණු කෙනා අනුව Auto (මාරු කරන්න බැහැ)</span>
-                <span class="text-[10px] text-gray-600">Cashier Section එක Login අනුව Auto — මෙතනින් තෝරන්න අවශ්‍ය නැහැ.</span>
-              </div>
+            ${d.chitNote||d.fromChitNo?`<div class="bg-amber-100 border border-amber-400 rounded-xl px-3 py-2 text-xs font-black">🧾 ${txt(d.fromChitNo||'Chit')} ${d.chitNote?`| 📝 ${txt(d.chitNote)}`:''}</div>`:''}
+            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5 flex items-center gap-2"><span class="text-xs font-black">💰 Cashier:</span><span class="text-xs font-black">🔒 ${billCashierLabel(normalizeFloor(d.floor||ui.selectedCashierFloor))}</span></div>
               <div id="rads-rings-box" class="space-y-2"></div><div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
 
             <datalist id="rate_items_list">
@@ -2638,6 +2630,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                         onchange="onBillItemSelect(${idx}, this.value, 'draftBill')"
                         onkeydown="handleBillEnter(event, 'draftBill_w_${idx}')"
                         class="w-full border rounded px-2 py-1.5 text-xs font-bold bg-white ${!String(it.baseName||it.name||'').trim()?'rads-field-error':''}" />
+                    ${(it.size||it.note)?`<div class="text-[10px] font-bold text-blue-800 leading-tight">${it.size?`📐 ${txt(it.size)} ${txt(it.sizeUnit||'inches')} `:''}${it.note?`📝 ${txt(it.note)}`:''}</div>`:''}
                     </div>
                     <div class="col-span-4 sm:col-span-2">
                       <label class="text-[9px] font-bold text-gray-500 block">Cashier</label>
@@ -2767,7 +2760,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
               </div>
               <table class="w-full text-[11px] border-collapse mb-2">
                 <tr class="bg-gray-100 border-y"><th class="p-1 text-left">Description</th><th class="p-1 text-center">Qty</th><th class="p-1 text-right">Amount</th></tr>
-                ${d.items.map(it => `<tr class="border-b"><td class="p-1">${it.name || '-'}</td><td class="p-1 text-center">${it.qty}</td><td class="p-1 text-right">Rs. ${(it.qty * it.price).toLocaleString()}</td></tr>`).join('')}
+                ${d.items.map(it => `<tr class="border-b"><td class="p-1">${it.name || '-'}${it.size?` (${it.size} ${it.sizeUnit||'inches'})`:''}${it.note?` - ${it.note}`:''}</td><td class="p-1 text-center">${it.qty}</td><td class="p-1 text-right">Rs. ${(it.qty * it.price).toLocaleString()}</td></tr>`).join('')}
               </table>
               <div class="text-right font-black text-xs space-y-0.5">
                 <div id="pdf_total_adv">Total: Rs. ${total.toLocaleString()} | Paid (${d.payMethod}): Rs. ${adv.toLocaleString()}</div>
@@ -2818,53 +2811,6 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const dp = ui.draftPrint;
     return `
       <div class="max-w-6xl mx-auto p-4 space-y-4">
-        <div class="bg-white p-4 rounded-2xl shadow border space-y-3">
-          <div class="flex justify-between items-center border-b pb-2">
-            <h2 class="font-black text-sm text-[#E31E24]">🖨️ SEND PRINT ORDER TO PRINTING ROOM (Designer → Print Room)</h2>
-            <span class="text-[11px] font-bold text-gray-500">Auto Sound + Desktop Alert Enabled</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="text-[11px] font-bold">Link Job No (Optional)</label>
-              <input type="text" value="${dp.jobId}" oninput="ui.draftPrint.jobId=this.value;" placeholder="e.g. 0001" class="w-full border rounded-lg px-2.5 py-1.5 text-xs font-black" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="text-[11px] font-bold">Saved File Path (Copy-Paste Folder Location)</label>
-              <input type="text" value="${dp.filePath}" oninput="ui.draftPrint.filePath=this.value;" placeholder="\\\\PC10\\D\\Jobs\\Customer_Folder" class="w-full border rounded-lg px-2.5 py-1.5 text-xs font-bold bg-amber-50" />
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex justify-between items-center">
-              <span class="text-xs font-black">Print Items (File Name, Material, Size, Pass, Copies)</span>
-              <button onclick="ui.draftPrint.items.push({fileName:'',material:'Flex',size:'',pass:'6 Pass',copies:1}); render();" class="bg-black text-white px-2.5 py-1 rounded-lg text-xs font-bold">+ Add Another Item</button>
-            </div>
-            ${dp.items.map((it, idx) => `
-              <div class="bg-gray-50 p-2 rounded-xl border grid grid-cols-12 gap-1.5 items-center">
-                <input type="text" value="${it.fileName}" placeholder="File Name (e.g. Kelani_3x2.tif)" oninput="ui.draftPrint.items[${idx}].fileName=this.value;" class="col-span-12 sm:col-span-4 border rounded px-2 py-1.5 text-xs font-bold bg-white" />
-                <select onchange="ui.draftPrint.items[${idx}].material=this.value;" class="col-span-4 sm:col-span-3 border rounded px-2 py-1.5 text-xs font-bold bg-white">
-                  <option ${it.material==='Flex'?'selected':''}>Flex</option>
-                  <option ${it.material==='Light Board'?'selected':''}>Light Board</option>
-                  <option ${it.material==='Sticker'?'selected':''}>Sticker</option>
-                  <option ${it.material==='One Way Vision'?'selected':''}>One Way Vision</option>
-                  <option ${it.material==='Clear Sticker'?'selected':''}>Clear Sticker</option>
-                </select>
-                <input type="text" value="${it.size}" placeholder="Size (3x2)" oninput="ui.draftPrint.items[${idx}].size=this.value;" class="col-span-3 sm:col-span-2 border rounded px-2 py-1.5 text-xs font-bold text-center bg-white" />
-                <select onchange="ui.draftPrint.items[${idx}].pass=this.value;" class="col-span-3 sm:col-span-1 border rounded px-1 py-1.5 text-xs font-bold bg-white">
-                  <option ${it.pass==='3 Pass'?'selected':''}>3 Pass</option>
-                  <option ${it.pass==='4 Pass'?'selected':''}>4 Pass</option>
-                  <option ${it.pass==='6 Pass'?'selected':''}>6 Pass</option>
-                </select>
-                <input type="number" min="1" value="${it.copies}" placeholder="Qty" oninput="ui.draftPrint.items[${idx}].copies=Number(this.value);" class="col-span-2 sm:col-span-1 border rounded px-1 py-1.5 text-xs font-black text-center bg-white" />
-                <button onclick="ui.draftPrint.items.splice(${idx},1); render();" class="col-span-12 sm:col-span-1 text-red-600 font-black text-center">✕</button>
-              </div>
-            `).join('')}
-          </div>
-          <button onclick="submitPrintOrder()" class="bg-[#E31E24] hover:bg-red-700 text-white font-black px-5 py-2 rounded-xl text-xs shadow">
-            🚀 Send Print Ticket & Alert Printing Room
-          </button>
-        </div>
-
         <div class="bg-white p-4 rounded-2xl shadow border space-y-3">
           <h3 class="font-black text-sm">📋 LIVE PRINTING ROOM QUEUE (${(cloudData.printQueue || []).length})</h3>
           ${(cloudData.printQueue || []).map(pq => `
@@ -3715,8 +3661,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div><label class="font-black block mb-1">📲 WhatsApp Number (Profile එකේ පේනවා)</label><input id="prof_whatsapp" type="text" value="${u.whatsapp || u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
-          <div><label class="font-black block mb-1">📞 Tel Number (Profile එකේ පේනවා)</label><input id="prof_tel" type="text" value="${u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
+          <div><label class="font-black block mb-1">📞 Office Number (Profile එකේ පේනවා)</label><input id="prof_whatsapp" type="text" value="${u.whatsapp || u.tel || ''}" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
           <div><label class="font-black block mb-1">⭐ Experience (උදා: 5 Years)</label><input id="prof_experience" type="text" value="${u.experience || ''}" placeholder="උදා: 5 Years" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
           <div><label class="font-black block mb-1">💼 Job Type</label><input id="prof_jobtype" type="text" value="${u.jobType || u.role || ''}" placeholder="උදා: Designer" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
           <div><label class="font-black block mb-1">🚀 Job Starts Count</label><input id="prof_jobstarts" type="number" value="${u.jobStarts || ''}" placeholder="උදා: 120" class="w-full border rounded-xl px-3 py-2 font-bold bg-gray-50" /></div>
@@ -4378,10 +4323,11 @@ function printableBill(b,draft=false) {
     <div>Billed by: ${txt(b.cashier||'—')}</div>
 
     <div>Payment: ${txt(b.payMethod||'Cash')}</div><hr>
+    ${b.chitNote?`<div style="font-weight:900">🧾 ${txt(b.fromChitNo||'Chit')} | 📝 ${txt(b.chitNote)}</div>`:b.serviceNote?`<div style="font-weight:900">📝 ${txt(b.serviceNote)}</div>`:''}
     ${b.items.map(i=>{
       const hasRate=Number(i.rate)>0;
       const unit=hasRate&&Number(i.w)>0&&Number(i.h)>0?'sq ft':'unit';
-      return `<div>${txt(i.name||i.baseName||'Item')}</div>
+      return `<div>${txt(i.name||i.baseName||'Item')}${i.size?` (${txt(i.size)} ${txt(i.sizeUnit||'inches')})`:''}${i.note?` - ${txt(i.note)}`:''}</div>
         <div style="font-size:12px">Rate: Rs. ${currency(hasRate?i.rate:i.price)} / ${unit}</div>
         <div class="rads-line"><span>${txt(i.qty)} × ${currency(i.price)}</span><span>${currency(i.qty*i.price)}</span></div>`;
     }).join('')}
