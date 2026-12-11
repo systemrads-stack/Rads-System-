@@ -262,6 +262,7 @@
   }
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try{ document.addEventListener('pointerdown', ()=>{ try{ if(audioCtx.state==='suspended') audioCtx.resume(); }catch(e){} }, {passive:true}); }catch(e){}
   function playSoundEffect(type) {
     try {
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -485,6 +486,21 @@
           triggerDesktopNotification("✅ PRINTED COMPLETE!", "Printing Room එකෙන් Print Job එකක් අවසන් කර ඇත!", "specialAlert");
         }
       }
+      // Waiter/Chit alert: මට ආපු Pending Chit එකක් තියෙනවා නම් (අලුත් එකක් වුණත්, login වෙන්න කලින් ආපු එකක් වුණත්) -> Sound + Vibrate + Desktop Notification + Title blink + ලොකු Banner එක
+      try{
+        const me=ui.user; const alerted=new Set(ui._chitAlertedIds||[]);
+        const incomingChits=Array.isArray(incoming.chits)?incoming.chits:[];
+        if(me){
+          const mine=incomingChits.filter(c=>c && !alerted.has(c.id) && (c.status||'Pending')==='Pending' && ((Array.isArray(c.toIds)&&c.toIds.includes(me.id)) || (String(c.to||'').trim().toLowerCase()===(me.name||'').trim().toLowerCase())) && String(c.orderedById||'')!==me.id);
+          if(mine.length){
+            mine.forEach(c=>alerted.add(c.id)); ui._chitAlertedIds=[...alerted];
+            const c=mine[0];
+            ui._chitAlert={id:c.id, no:c.no||'Chit', customer:c.customer||'', from:c.from||c.orderedBy||'', count:mine.length};
+            try{ if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); }catch(e){}
+            triggerDesktopNotification('🧾 අලුත් Chit එකක්!', `${c.no||'Chit'} - ${c.customer||''} (යැව්වේ: ${c.from||''})`, 'specialAlert');
+          }
+        }
+      }catch(e){}
       cloudData = { ...cloudData, ...incoming }; ensureFlexStock(cloudData); window.cloudData = cloudData;
       applyChamodiPatch(cloudData); // <-- patched Chamodi -> Cashire B
       if (!Array.isArray(cloudData.rates)) cloudData.rates = RATE_CARD_ITEMS;
@@ -789,6 +805,7 @@ window.radsRateCalc = function(){
 window.render = render;
   window.saveCloud = saveCloud;
   window.playSoundEffect = playSoundEffect;
+  window.radsPlayAlert = (type) => { try{ playSoundEffect('specialAlert'); }catch(e){} };
 
   window.handleBillEnter = (e, nextId) => {
     if (e.key === 'Enter') {
@@ -1076,6 +1093,17 @@ window.render = render;
     try{ await commitUpdate('Chit '+status,(state)=>{ const c=(state.chits||[]).find(x=>x.id===chitId); if(c) c.status=status; }); window.radsPlayAlert && window.radsPlayAlert('done'); radsOpenChits(); }catch(e){ alert(e.message); }
   };
   window.radsChitCancel = async (chitId) => { const r=prompt('Cancel හේතුව:')||'Customer Cancel'; try{ await commitUpdate('Chit Cancel',(state)=>{ const c=(state.chits||[]).find(x=>x.id===chitId); if(c){ c.status='Cancelled'; c.cancelReason=r; } }); radsOpenChits(); }catch(e){ alert(e.message); } };
+  window.radsCustomerCall = (chitId) => {
+    const c=(cloudData.chits||[]).find(x=>x.id===chitId); if(!c) return alert('Chit එක හමු වුණේ නැහැ.');
+    const name=String(c.customer||'').trim();
+    const bill=(cloudData.bills||[]).filter(b=>String(b.customer||'').trim().toLowerCase()===name.toLowerCase() && (b.custPhone||'')).sort((a,b2)=>String(b2.date||'').localeCompare(String(a.date||'')))[0];
+    let phone=String(bill?.custPhone||'').replace(/[^0-9+]/g,'');
+    if(!phone){ phone=prompt(`${name} ගේ number එක (Bill එකේ නැහැ):`,'')||''; phone=phone.replace(/[^0-9+]/g,''); if(!phone) return; }
+    const waNum=phone.startsWith('+')?phone.replace('+',''):(phone.startsWith('0')?'94'+phone.slice(1):phone);
+    review.innerHTML=`<h2>📞 Customer Call — ${txt(c.no||'Chit')}</h2><div class="bg-violet-50 border rounded-xl p-3 space-y-2"><div class="text-sm font-black">Customer: ${txt(name||'-')}</div><div class="text-2xl font-black">${txt(phone)}</div><div class="flex gap-2"><a href="tel:${phone}" class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-black text-sm">📞 Call කරන්න</a><a href="https://wa.me/${waNum}?text=${encodeURIComponent('Hi '+name+', ඔයාගේ Order එක ('+(c.no||'')+') ගැන Roshan Advertising එකෙන් කතා කරන්නේ.')}" target="_blank" class="bg-green-600 text-white px-4 py-2 rounded-xl font-black text-sm">💬 WhatsApp</a></div><p class="text-[11px] text-gray-500">Number එක ගත්තේ: ${bill?'Bill එකෙන් ('+txt(bill.id||'')+')':'ඔයා ගහපු number එකෙන්'}</p></div><div class="rads-actions"><button type="button" data-close>වසන්න</button></div>`;
+    review.querySelector('[data-close]').onclick=()=>review.close();
+    if(!review.open) review.showModal();
+  };
   window.radsChitReadyMsg = (chitId) => {
     const c=(cloudData.chits||[]).find(x=>x.id===chitId); if(!c) return;
     const msg=`✅ *ROSHAN ADVERTISING*\n${c.customer||''}, ඔයාගේ Order එක (${c.no}) Ready! ඇවිත් ගන්න. - Medirigiriya`;
@@ -1177,7 +1205,7 @@ window.render = render;
     <div class="text-xs mt-1"><b>යැව්වේ කාටද:</b> ${toNames.length?toNames.map(txt).join(', '):'-'} ${forMe?' <span class="bg-blue-100 px-1 rounded font-black">👉 මට</span>':''}</div>
     <div class="text-xs mt-1"><b>Customer:</b> ${txt(c.customer||'-')}</div>
     <div class="text-xs">${(c.items||[]).map(it=>`${txt(it.name||it.baseName||'Item')} | Size: ${txt(it.size||'-')} ${txt(it.sizeUnit||'inches')} | Note: ${txt(it.note||'-')} | Price: Rs.${Number(it.price||0).toLocaleString()}`).join('<br/>')||'-'}</div>
-    <div class="flex justify-between items-center mt-1"><b class="text-sm">Total Rs. ${total.toLocaleString()}</b><div class="flex flex-wrap gap-1 mt-1"><button onclick="radsChitSetStatus('${c.id}','Designing')" class="bg-amber-400 text-black px-2 py-1 rounded text-[10px] font-bold">🎨 Designing</button><button onclick="radsChitSetStatus('${c.id}','Printing')" class="bg-blue-500 text-white px-2 py-1 rounded text-[10px] font-bold">🖨️ Printing</button><button onclick="radsChitReadyMsg('${c.id}')" class="bg-emerald-500 text-white px-2 py-1 rounded text-[10px] font-bold">✅ Ready + WhatsApp</button><button onclick="radsChitSetStatus('${c.id}','Hold')" class="bg-gray-500 text-white px-2 py-1 rounded text-[10px] font-bold">⏸️ Hold</button><button onclick="radsChitCancel('${c.id}')" class="bg-red-500 text-white px-2 py-1 rounded text-[10px] font-bold">❌ Cancel</button>${window.radsChitIsActive(c)?`<button onclick="radsChitFinish('${c.id}')" class="bg-black text-white px-2 py-1 rounded text-[10px] font-bold">✅ Finish</button>`:''}<button onclick="radsChitDelete('${c.id}')" class="bg-red-700 text-white px-2 py-1 rounded text-[10px] font-bold">🗑️ Delete</button></div><button onclick="radsBillFromChit('${c.id}')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-black">🧾 Bill</button></div></div>`;
+    <div class="flex justify-between items-center mt-1"><b class="text-sm">Total Rs. ${total.toLocaleString()}</b><div class="flex flex-wrap gap-1 mt-1"><button onclick="radsChitSetStatus('${c.id}','Designing')" class="bg-amber-400 text-black px-2 py-1 rounded text-[10px] font-bold">🎨 Designing</button><button onclick="radsChitSetStatus('${c.id}','Printing')" class="bg-blue-500 text-white px-2 py-1 rounded text-[10px] font-bold">🖨️ Printing</button><button onclick="radsChitReadyMsg('${c.id}')" class="bg-emerald-500 text-white px-2 py-1 rounded text-[10px] font-bold">✅ Ready + WhatsApp</button><button onclick="radsCustomerCall('${c.id}')" class="bg-violet-600 text-white px-2 py-1 rounded text-[10px] font-bold">📞 Customer Call</button><button onclick="radsChitSetStatus('${c.id}','Hold')" class="bg-gray-500 text-white px-2 py-1 rounded text-[10px] font-bold">⏸️ Hold</button><button onclick="radsChitCancel('${c.id}')" class="bg-red-500 text-white px-2 py-1 rounded text-[10px] font-bold">❌ Cancel</button>${window.radsChitIsActive(c)?`<button onclick="radsChitFinish('${c.id}')" class="bg-black text-white px-2 py-1 rounded text-[10px] font-bold">✅ Finish</button>`:''}<button onclick="radsChitDelete('${c.id}')" class="bg-red-700 text-white px-2 py-1 rounded text-[10px] font-bold">🗑️ Delete</button></div><button onclick="radsBillFromChit('${c.id}')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-black">🧾 Bill</button></div></div>`;
   };
   window.radsFilterChits = () => {
     const q=(document.getElementById('chit_search')?.value||'').trim().toLowerCase();
@@ -1205,7 +1233,7 @@ window.render = render;
         (state.chits ||= []).unshift({id:'chit-'+Date.now(), no, slot, to: names[0]||'', toIds:ids, toNames:names, from:actor?.name||ui.user?.name||'', orderedBy:actor?.name||ui.user?.name||'', orderedById:actor?.id||ui.user?.id||'', customer:(d.customer||'').trim(), details:'', items:cleanItems, serviceCharge:0, serviceNote:'', advance:0, withoutItem:false, urgent:false, photo:'', status:'Pending', date:todayISO()});
       });
       ui.chitDraft={};
-      window.radsPlayAlert && window.radsPlayAlert('chit'); if(window.radsNotify) window.radsNotify('🧾 අලුත් Chit එකක්!', `${no} - ${d.customer}`);
+      window.radsPlayAlert && window.radsPlayAlert('chit'); // යවපු කෙනාට confirmation beep එක විතරයි - අදාළ කෙනාට Alert එක යන්නේ onSnapshot එකෙන්
       alert(`✅ ${no} යැව්වා!`);
       radsOpenChits();
     }catch(e){ alert(e.message); }
@@ -2560,18 +2588,35 @@ window.withdrawMyTeaMoney = async (staffId) => {
     const nextBillNo = nextId(cloudData.bills,'RADS-',3);
 
     return `
+      <style>
+        .rads-bill-form{background:#1B1B1B!important;color:#fff!important;border-color:#333!important}
+        .rads-bill-form label{color:#BBBBBB!important}
+        .rads-bill-form .text-gray-500,.rads-bill-form .text-gray-600{color:#999!important}
+        .rads-bill-form .text-amber-800{color:#F5C542!important}
+        .rads-bill-form input:not([type=checkbox]),.rads-bill-form select{background:#2B2B2B!important;color:#fff!important;border-color:#444!important}
+        .rads-bill-form input::placeholder{color:#777!important}
+        .rads-bill-form input:disabled{opacity:.55}
+        .rads-bill-form .bg-gray-50{background:#262626!important;border-color:#444!important}
+        .rads-bill-form .bg-amber-50{background:#3A2E12!important;border-color:#6B5510!important}
+        .rads-bill-form .bg-emerald-50{background:#123B2A!important}
+        .rads-bill-form .rads-top4{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+        .rads-bill-form .rads-top4 button{background:#111!important;color:#fff!important;border:2px solid #888!important;border-radius:12px!important;padding:10px 14px!important;font-weight:900!important;font-size:13px!important}
+        .rads-bill-form .rads-top4 button.sel{background:#F5C542!important;color:#111!important;border-color:#F5C542!important}
+        .rads-bill-form .rads-reason-only-box{background:#1E3A5F!important;border-color:#2E5A8C!important;color:#fff!important}
+        .rads-bill-form .rads-field-error{border-color:#E31E24!important}
+        .rads-bill-form #cust_debt_warn{background:#4A1518!important;color:#FFD7D7!important;border-color:#7A2A2E!important}
+      </style>
       <div class="max-w-7xl mx-auto p-3 space-y-4" style="padding-bottom:110px">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-7 bg-white p-4 rounded-2xl shadow border space-y-3">
-            <div class="flex justify-between items-center border-b pb-2">
-              <span class="font-black text-sm">🧾 NEW BILL (${nextBillNo})</span>
-              </div>
+          <div class="rads-bill-form lg:col-span-7 bg-white p-4 rounded-2xl shadow border space-y-3">
+            <div class="border-b border-[#333] pb-2">
+              <div class="font-black text-base">🧾 NEW BILL (${nextBillNo}) <span class="text-xs font-bold text-gray-400 ml-1">Head Office - Medirigiriya</span></div>
+            </div>
 
             <datalist id="clients_list">
               ${(cloudData.clientsDir || []).map(c => `<option value="${txt(c.name)}">${txt(c.phone)}</option>`).join('')}
             </datalist>
 
-            <div style="font-size:10px;font-weight:800;color:#666;margin-bottom:2px">Head Office - Medirigiriya</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div class="col-span-2">
                 <label class="text-[11px] font-bold">Customer Name (Optional)</label>
@@ -2606,7 +2651,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </div>
 
             ${d.chitNote||d.fromChitNo?`<div class="bg-amber-100 border border-amber-400 rounded-xl px-3 py-2 text-xs font-black">🧾 ${txt(d.fromChitNo||'Chit')} ${d.chitNote?`| 📝 ${txt(d.chitNote)}`:''}</div>`:''}
-            <div class="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5 flex items-center gap-2"><span class="text-xs font-black">💰 Cashier:</span><span class="text-xs font-black">🔒 ${billCashierLabel(normalizeFloor(d.floor||ui.selectedCashierFloor))}</span></div>
+            <div class="bg-[#262626] border border-[#444] rounded-xl px-3 py-1.5 flex items-center gap-2"><span class="text-xs font-black">💰 Cashier:</span><span class="text-xs font-black">🔒 ${billCashierLabel(normalizeFloor(d.floor||ui.selectedCashierFloor))}</span></div>
               <div id="rads-rings-box" class="space-y-2"></div><div id="rads-extra-bill"></div><div id="rads-customer-history" class="rads-actions"></div><div id="cust_debt_warn" class="hidden bg-red-100 border border-red-400 text-red-900 p-2 rounded-lg text-xs"></div>
 
             <datalist id="rate_items_list">
@@ -2697,26 +2742,26 @@ window.withdrawMyTeaMoney = async (staffId) => {
             </div>
 
             <div class="grid grid-cols-3 gap-2">
-              <div class="bg-gray-100 p-2 rounded-lg">
-                <span class="text-[10px] font-bold block">TOTAL</span>
-                <span id="bill_total_disp" class="text-base font-black">Rs. ${total.toLocaleString()}</span>
+              <div class="bg-[#262626] border border-[#444] p-2 rounded-lg">
+                <span class="text-[10px] font-bold block text-gray-300">TOTAL</span>
+                <span id="bill_total_disp" class="text-base font-black text-white">Rs. ${total.toLocaleString()}</span>
               </div>
-              <div class="bg-blue-50 p-2 rounded-lg border border-blue-200">
-                <label class="text-[10px] font-bold block text-blue-900">PAID / ADVANCE</label>
+              <div class="bg-[#1E3A5F] p-2 rounded-lg border border-[#2E5A8C]">
+                <label class="text-[10px] font-bold block text-blue-200">PAID / ADVANCE</label>
                 <input id="bill_advance_input" type="number" ${d.pending ? 'disabled' : ''} ${cashPayment?'readonly':''} value="${cashPayment?adv:d.advance||''}" placeholder="0"
                   oninput="ui.draftBill.advance=Number(this.value||0); recalcBillLive();"
                   onkeydown="handleBillEnter(event, 'btn_save_print_bill')"
                   class="w-full border rounded px-2 py-0.5 text-sm font-black bg-white" />
               </div>
-              <div class="bg-red-50 p-2 rounded-lg border border-red-200">
-                <span class="text-[10px] font-bold block text-red-900">BALANCE (ඉතුරු)</span>
+              <div class="bg-[#4A1518] p-2 rounded-lg border border-[#7A2A2E]">
+                <span class="text-[10px] font-bold block text-red-300">BALANCE (ඉතුරු)</span>
                 <span id="bill_bal_disp" class="text-base font-black text-red-700">Rs. ${bal.toLocaleString()}</span>
               </div>
             </div>
 
             
             <div id="bill_cash_change_box" ${d.pending||d.payMethod!=='Cash'?'hidden':''}>
-              <div class="grid grid-cols-2 gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+              <div class="grid grid-cols-2 gap-2 rounded-lg border border-[#1E6B47] bg-[#123B2A] p-2">
                 <label for="bill_cash_tendered" class="text-xs font-bold">Customer දුන්න Cash
                   <input id="bill_cash_tendered" type="number" min="0" step="0.01" inputmode="decimal"
                     value="${txt(d.cashTendered)}" placeholder="15000"
@@ -2725,15 +2770,15 @@ window.withdrawMyTeaMoney = async (staffId) => {
                     class="mt-1 w-full rounded border bg-white px-2 py-1 text-sm">
                 </label>
                 <div class="text-xs font-bold">ආපසු දෙන්න ඕන ඉතුරුව
-                  <output id="bill_change_due" class="mt-1 block text-lg font-black text-emerald-900" aria-live="polite">${cashPayment?'Rs. '+currency(cashPayment.change):'—'}</output>
+                  <output id="bill_change_due" class="mt-1 block text-lg font-black text-emerald-300" aria-live="polite">${cashPayment?'Rs. '+currency(cashPayment.change):'—'}</output>
                   ${total<=0&&Number(d.cashTendered||0)>0?`<div class="rads-smart-hint">⚠️ Total තාම 0 නිසා මේ 15000න් Paid වෙන්නේ 0යි. Item එක දැම්මම Change එක ආපහු හැදෙනවා.</div>`:''}
                 </div>
               </div>
             </div>
 
 <div class="flex flex-wrap gap-2">
-              <button class="rads-review-entry" ${(() => { const named=d.reasonOnly?!!String(d.reasonText||'').trim():d.items.every(i=>String(i.name||i.baseName||'').trim()); const ok=named&&total>0; return ok?'':'disabled title="Item / Total එකක් අඩුයි — උඩින් පෙන්නන ඊළඟ පියවර බලන්න" style="opacity:.45"'; })()} onclick="saveNewBill(false)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs">Save Bill</button>
-              <button id="btn_save_print_bill" ${(() => { const named=d.reasonOnly?!!String(d.reasonText||'').trim():d.items.every(i=>String(i.name||i.baseName||'').trim()); const ok=named&&total>0; return ok?'':'disabled title="Item / Total එකක් අඩුයි — උඩින් පෙන්නන ඊළඟ පියවර බලන්න" style="opacity:.45"'; })()} onclick="saveNewBill(true)" class="bg-black hover:bg-gray-800 focus:ring-4 focus:ring-red-400 text-white font-black px-3 py-2 rounded-xl text-xs">🖨️ Save & Print (72mm)</button>
+              <button class="rads-review-entry" ${(() => { const named=d.reasonOnly?!!String(d.reasonText||'').trim():d.items.every(i=>String(i.name||i.baseName||'').trim()); const ok=named&&total>0; return ok?'':'disabled title="Item / Total එකක් අඩුයි — උඩින් පෙන්නන ඊළඟ පියවර බලන්න" style="opacity:.45"'; })()} onclick="saveNewBill(false)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-5 py-2.5 rounded-xl text-sm">Save Bill</button>
+              <button id="btn_save_print_bill" ${(() => { const named=d.reasonOnly?!!String(d.reasonText||'').trim():d.items.every(i=>String(i.name||i.baseName||'').trim()); const ok=named&&total>0; return ok?'':'disabled title="Item / Total එකක් අඩුයි — උඩින් පෙන්නන ඊළඟ පියවර බලන්න" style="opacity:.45"'; })()} onclick="saveNewBill(true)" class="bg-[#111] hover:bg-black border-2 border-white/40 text-white font-black px-5 py-2.5 rounded-xl text-sm">🖨️ Save & Print</button>
             </div>
           </div>
 
@@ -3044,6 +3089,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
   function renderJobs() {
     const designerMode = isDesignerOnly(ui.user);
+    const canSeeJobBill = !designerMode && (isBossOrFamily(ui.user) || String(ui.user?.role||'').toLowerCase().includes('account') || isBillingRole());
     const stepKeys = ['Mashimant', 'Quotation', 'JobStart', 'DesignerSelect', 'ArtworkOk', 'Print', 'Constructor', 'WorkStart', 'JobComplete', 'Invoice', 'Payment'];
 
     const activeRecords=cloudData.jobs.filter(j=>!j.deletedAt);
@@ -3104,6 +3150,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
                   </div>
                 </div>
 
+                ${canSeeJobBill ? (()=>{ const b=linkedBill; if(!b) return `<div class="bg-white border rounded-xl px-3 py-2 text-xs font-black text-gray-600">🧾 Bill: නැහැ — Bill No link කරලා නැහැ</div>`; const paid=(Number(b.advance||0)+Number(b.bankPaid||0)+Number(j.bankPaid||0)); const tot=Number(b.total||0); const bal=Math.max(0,tot-paid); const st=bal<=0?'✅ FULL PAYMENT':(paid>0?'🟡 ADVANCE':'🔴 NO PAYMENT'); const stCls=bal<=0?'bg-emerald-600 text-white':(paid>0?'bg-amber-400 text-black':'bg-red-600 text-white'); return `<div class="bg-white border rounded-xl px-3 py-2 text-xs flex flex-wrap gap-x-4 gap-y-1 items-center"><span class="font-black">🧾 Bill: ${txt(b.id)}</span><span>Total: <b>Rs.${tot.toLocaleString()}</b></span><span class="text-emerald-700">Paid / Advance: <b>Rs.${paid.toLocaleString()}</b></span><span class="text-red-700">Balance: <b>Rs.${bal.toLocaleString()}</b></span><span class="px-2 py-0.5 rounded font-black ${stCls}">${st}</span></div>`; })() : ''}
                 ${!designerMode && unpaidFinishWarning ? `
                   <div class="bg-[#E31E24] text-white px-3 py-1.5 rounded-lg text-xs font-black flex justify-between items-center">
                     <span>⚠️ JOB FINISHED නමුත් සල්ලි ගෙවා නැත! (Balance Due: Rs. ${linkedBill.balance})</span>
@@ -4015,6 +4062,7 @@ function render() {
     ` : '';
 
     appEl.innerHTML = `
+      ${ui._chitAlert ? `<div style="position:sticky;top:0;z-index:9999;background:#DC2626;color:#fff;padding:12px;text-align:center;box-shadow:0 4px 20px rgba(0,0,0,.4)"><div style="font-size:19px;font-weight:900">🧾 අලුත් Chit එකක් ආවා! ${ui._chitAlert.count>1?`(+${ui._chitAlert.count-1}ක් තව)`:''}</div><div style="font-size:13px;font-weight:700;margin-top:2px">${txt(ui._chitAlert.no)} — Customer: ${txt(ui._chitAlert.customer)} | යැව්වේ: ${txt(ui._chitAlert.from)}</div><div style="margin-top:8px;display:flex;gap:8px;justify-content:center"><button onclick="ui._chitAlert=null; radsOpenChits();" style="background:#fff;color:#DC2626;font-weight:900;padding:10px 18px;border-radius:12px;font-size:15px">👀 Chit එක බලන්න</button><button onclick="ui._chitAlert=null; render();" style="background:#7F1D1D;color:#fff;font-weight:900;padding:10px 18px;border-radius:12px;font-size:15px">✕ වහන්න</button></div></div>` : ''}
       ${renderTopBarAndAlerts()}
       <div class="flex">
         ${pinnedSidebarHTML}
