@@ -209,6 +209,50 @@
 .rads-cashier-inline button{flex:1;padding:5px 4px!important;font-size:11px!important;font-weight:900!important;border-radius:8px!important;border:1.5px solid #ccc!important;background:#fff!important;color:#333!important}
 .rads-cashier-inline button.sel{background:#FACC15!important;color:#000!important;border-color:#FACC15!important}
 </style>
+
+<style id="rads-comfort-ui">
+/* Screen-only visual layer. Receipt and report print rules remain untouched. */
+@media screen {
+:root { --rads-ink:#203047; --rads-muted:#52657b; --rads-line:#d5dfe9; --rads-surface:#f8fafc; --rads-blue:#245d9e; }
+body { background:#e8eef4; color:var(--rads-ink); font-family:'Noto Sans Sinhala','Montserrat',system-ui,sans-serif; font-weight:500; }
+#app main { padding-bottom:100px; }
+#app .brand-header { background:linear-gradient(115deg,#17263b,#243c56 78%,#513746); box-shadow:0 3px 12px #15263b25; }
+#app .brand-header button { min-height:36px; border-radius:9px; }
+#app .brand-header button:hover { filter:brightness(1.12); }
+#app .brand-header > div { max-width:1800px; margin:auto; gap:12px; }
+#app main > div:first-child { scroll-margin-top:12px; }
+#app main .max-w-7xl { max-width:1560px; }
+#app main .max-w-5xl { max-width:1280px; }
+#app main .bg-white:not(.thermal-preview):not(#thermal-bill-print) { border-color:var(--rads-line); }
+#app main :is(.shadow,.shadow-md,.shadow-lg,.shadow-xl):not(.thermal-preview):not(#thermal-bill-print) { box-shadow:0 3px 12px #24364b12; }
+#app main :is(h1,h2,h3) { letter-spacing:-.015em; }
+#app main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea):not(#thermal-bill-print *) { min-height:36px; border-radius:8px; font-size:14px; }
+#app main :is(input,select,textarea):focus-visible, #app button:focus-visible { outline:2px solid #4389cf; outline-offset:2px; }
+#app main button:not(:disabled) { transition:filter .12s,box-shadow .12s; }
+#app main button:not(:disabled):hover { filter:brightness(.96); }
+#app main button:disabled { cursor:not-allowed; }
+#app main table:not(#thermal-bill-print table):not(.thermal-preview table) { font-variant-numeric:tabular-nums; }
+#app main table:not(#thermal-bill-print table):not(.thermal-preview table) th { padding-top:10px; padding-bottom:10px; }
+#app main .rads-smart-cash { background:#f4f8fb; color:#203047; border-color:#cad8e6; border-radius:16px; }
+#app main .rads-counter-selected { background:#245d9e!important; border-color:#245d9e!important; box-shadow:0 0 0 3px #b9d5ee!important; transform:none; }
+#app main .rads-bill-form { background:#202e40!important; border-color:#40536b!important; color:#eef4fa!important; }
+#app main .rads-bill-form label { color:#d1deeb!important; }
+#app main .rads-bill-form :is(input:not([type=checkbox]),select,textarea) { background:#2d4056!important; border-color:#536a82!important; color:#f2f6fb!important; }
+#app main .rads-bill-form input::placeholder { color:#a9bacb!important; }
+#app main .rads-bill-form .bg-gray-50 { background:#293b50!important; border-color:#40536b!important; }
+#app main .rads-bill-form .bg-amber-50 { background:#51452b!important; border-color:#8e7949!important; }
+#app main .rads-bill-form .bg-emerald-50 { background:#244b43!important; }
+#app main .rads-bill-form .rads-top4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+#app main .rads-bill-form .rads-top4 button { background:#304760!important; border:1px solid #617b96!important; color:#f4f8fc!important; white-space:normal; padding:10px 5px!important; }
+#app main .rads-bill-form .rads-top4 button.sel { background:#e7c36a!important; color:#202b38!important; border-color:#e7c36a!important; }
+#app main .rads-bill-form .text-gray-500,#app main .rads-bill-form .text-gray-600 { color:#bdcbd9!important; }
+#app main .rads-bill-form .rads-field-error { border-color:#ef8585!important; }
+.rads-paybtn { box-shadow:0 3px 12px #182b4540; }
+@media(min-width:1024px) { #app main { padding-inline:16px; } #app .brand-header > div { padding:10px 22px; } }
+@media(max-width:767px) { #app .brand-header.sticky { position:relative; } #app .brand-header > div { padding:10px; gap:8px; } #app main { padding-bottom:100px; } #app main .rads-bill-form .rads-top4 { grid-template-columns:repeat(2,minmax(0,1fr)); } .rads-paybtn { width:48px;height:48px; } }
+@media(prefers-reduced-motion:reduce) { #app button { transition:none!important; } }
+}
+</style>
 </head>
 <body class="text-gray-900">
 
@@ -2103,7 +2147,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
       { id: 'tea', icon: '☕', label: 'Tea & Leaves', allow: true },
       { id: 'stock', icon: '📦', label: 'Stock Alert', allow: true },
       { id: 'bookings', icon: '🚗', label: 'Sticker & Fixing', allow: true },
-      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && canEditSystemPrices(ui.user) },
+      { id: 'rates', icon: '📐', label: 'Rate Card', allow: !designerMode && canViewSystemPrices(ui.user) },
       { id: 'pending', icon: '⏳', label: 'Pending Bills', allow: !designerMode },
       { id: 'payroll', icon: '💳', label: 'Payroll & OT', allow: isManagerOrCashier(u) },
       { id: 'leave', icon: '📅', label: 'Leave Roster', badge: isBossOrFamily(u) ? pendingLeavesCount : 0, allow: true },
@@ -3313,7 +3357,7 @@ window.withdrawMyTeaMoney = async (staffId) => {
 
         <div class="bg-white p-4 rounded-2xl shadow border overflow-x-auto">
           <div class="flex justify-between items-center mb-3">
-            <h2 class="font-black text-base">💲 EDITABLE RATE CARD (${cloudData.rates.length} Items)</h2>
+            <h2 class="font-black text-base">💲 ${canEdit ? 'EDITABLE RATE CARD' : 'RATE CARD — VIEW ONLY'} (${cloudData.rates.length} Items)</h2>
             ${canEdit ? `<span class="text-[11px] font-bold text-emerald-700">✏️ අගයන් වෙනස් කර "Save" ඔබන්න</span>` : ''}
           </div>
           <table class="w-full text-xs text-left">
@@ -4034,7 +4078,7 @@ function render() {
       case 'profile': body = renderProfile(); break;
       case 'leave': body = renderLeaveRoster(); break;
       case 'messages': body = renderMessagesAndChat(); break;
-      case 'rates': body = canEditSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family + Cashier A (Apsara) ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
+      case 'rates': body = canViewSystemPrices(ui.user) ? renderRateCard() : `<div class='max-w-xl mx-auto p-6 bg-white rounded-2xl shadow border mt-4'><h2 class='font-black'>🧾 Bill System එක විතරයි</h2><p class='text-sm mt-2'>Price බලන්න / හදන්න බැහැ — ඒක Boss/Family + Cashier A (Apsara) ට විතරයි. Bill එකක් දාන්න Cashier → Bill එකට යන්න.</p><button onclick="ui.page='cashier';render();" class='bg-black text-white px-3 py-2 rounded mt-3 font-black'>Bill එකට යන්න</button></div>`; break;
       case 'pending':
         const pBills = cloudData.bills.filter(b => b.status === 'Pending' || b.status === 'Balance Due');
         body = `<div class="max-w-4xl mx-auto p-4 bg-white rounded-2xl shadow border mt-4 space-y-2">
@@ -4072,6 +4116,7 @@ function render() {
             <button onclick="setPage('calc')" class="shrink-0 px-5 py-2.5 rounded-xl text-base font-black border-2 ${ui.page==='calc'?'bg-[#E31E24] text-white border-[#E31E24] shadow-lg scale-105':'bg-amber-300 border-amber-400'}">🧮 CALCULATOR</button>
             <button onclick="setPage('newbill')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='newbill'?'bg-black text-white border-black':'bg-white'}">🧾 New Bill</button>
             <button onclick="setPage('cashier')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='cashier'?'bg-black text-white border-black':'bg-white'}">💰 Cashier</button>
+            ${canViewSystemPrices(ui.user) && !isDesignerOnly(ui.user) ? `<button onclick="setPage('rates')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='rates'?'bg-black text-white border-black':'bg-white'}">📐 Rate Card</button>` : ''}
             <button onclick="setPage('plates')" class="shrink-0 px-4 py-2.5 rounded-xl text-sm font-black border-2 ${ui.page==='plates'?'bg-black text-white border-black':'bg-white'}">🚘 Number Plate</button>
           </div>
           ${body}
@@ -4101,6 +4146,7 @@ const COUNTER_OWNERS = [
   function ringsAmount(it){ return (Number(it&&it.ringsQty||0)||0) * RINGS_UNIT_PRICE; }
   function isCashierA(u){ if(!u) return false; const n=String(u.name||'').toLowerCase(); if(/apsara|apsari|අප්සරා/.test(n)) return true; if(n.trim()==='cashier a') return true; if((u.role==='Cashier'||u.role==='Cashire') && (u.sector==='Upper'||u.floor==='Upper')) return true; return false; }
   function canEditSystemPrices(u){ return isBossOrFamily(u) || isCashierA(u); }
+  function canViewSystemPrices(u){ return !!u && !u.disabled && (canEditSystemPrices(u) || /^(cashier|cashire)$/i.test(String(u.role||'')) || /^(cashier|cashire)\s*[ab]$/i.test(String(u.name||'').trim())); }
   function specialDayFor(dateStr){ return (cloudData.specialDays||[]).find(s=>s&&s.date===dateStr); }
   function ensureRingsStock(state){ if(!Array.isArray(state.stock)) state.stock=[]; if(!state.stock.some(s=>String(s.name||'').toLowerCase()==='rings')) state.stock.push({id:'stock-rings',name:'Rings',bought:0,used:0,archived:false}); }
 
