@@ -260,6 +260,7 @@ body { background:#e8eef4; color:var(--rads-ink); font-family:'Noto Sans Sinhala
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getFirestore, initializeFirestore, persistentLocalCache, persistentSingleTabManager, doc, setDoc, getDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -273,6 +274,10 @@ body { background:#e8eef4; color:var(--rads-ink); font-family:'Noto Sans Sinhala
 };
 
   const app = initializeApp(firebaseConfig);
+  // === RADS SECURITY GATE: one-time shop code per device (Firebase Auth) ===
+  const auth = getAuth(app);
+  const RADS_GATE_EMAIL = "rads-shop@rads.local";
+  window.__radsAuthed = false; window.__radsAuthChecked = false;
   const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({}) }) });
   // V27 AUTO-MIGRATE: පරණ Sharing Project එකෙන් Data ටික තනියම අරගෙන අලුත් එකට දාන්න
   const oldSharingConfig = { apiKey: "AIzaSyBKvn1xcoyR8DhCIXUG5HWOOw0_7CD_41c", authDomain: "rads-sharing.firebaseapp.com", projectId: "rads-sharing", storageBucket: "rads-sharing.firebasestorage.app", messagingSenderId: "18912563903", appId: "1:18912563903:web:5b99cd20f9d6dff43a2c0a", measurementId: "G-01X7TRJTRX" };
@@ -518,7 +523,8 @@ body { background:#e8eef4; color:var(--rads-ink); font-family:'Noto Sans Sinhala
     render();
   }, 2400);
 
-  onSnapshot(stateDocRef,{includeMetadataChanges:true},async (snap) => {
+  let _radsUnsub = null;
+  function startCloud(){ if(_radsUnsub) return; _radsUnsub = onSnapshot(stateDocRef,{includeMetadataChanges:true},async (snap) => {
     if (snap.exists()) {
       const incoming = normalizeRates(snap.data());
       if (ui.lastPrintCount !== -1 && incoming.printQueue) {
@@ -587,7 +593,21 @@ body { background:#e8eef4; color:var(--rads-ink); font-family:'Noto Sans Sinhala
       }catch(err){cloudStartError=err.message;render();}
       finally{initializingState=false;}
     }
-  },err=>{cloudStartError=err.message;render();});
+  },err=>{cloudStartError=err.message;render();}); }
+
+  onAuthStateChanged(auth, u => {
+    window.__radsAuthed = !!u; window.__radsAuthChecked = true;
+    if (u) { startCloud(); }
+    else { if(_radsUnsub){ _radsUnsub(); _radsUnsub=null; } ui.user = null; }
+    render();
+  });
+  window.radsGateLogin = async () => {
+    const code = (document.getElementById('gate_code')?.value || '').trim();
+    if (!code) return;
+    try { await signInWithEmailAndPassword(auth, RADS_GATE_EMAIL, code); }
+    catch (e) { alert('Shop Code එක වැරදියි (Wrong Shop Code)'); }
+  };
+  window.radsLockDevice = async () => { try { await signOut(auth); } catch(e){} };
 
   async function saveCloud(auditAction = null) {
     if (auditAction && ui.user) {
@@ -4037,6 +4057,18 @@ function render() {
     const appEl = document.getElementById('app');
     if (!ui.splashDone) {
       appEl.innerHTML = renderSplash();
+      return;
+    }
+    if (!window.__radsAuthed) {
+      appEl.innerHTML = window.__radsAuthChecked ? `
+        <div class="min-h-screen bg-[#111111] text-white p-4 flex items-center justify-center">
+          <div class="w-full max-w-sm bg-[#1c1c1c] border border-gray-800 rounded-2xl p-5 space-y-3 text-center">
+            <h2 class="text-base font-black">🔒 Shop Code</h2>
+            <p class="text-xs text-gray-400">මේ device එකේ පළමු වතාවට පමණක් Shop Code එක ගහන්න.</p>
+            <input id="gate_code" type="password" autocomplete="off" placeholder="Shop Code" onkeydown="if(event.key==='Enter') radsGateLogin()" class="w-full px-3 py-2.5 rounded-xl bg-white text-gray-900 font-bold text-sm focus:outline-none" />
+            <button onclick="radsGateLogin()" class="w-full bg-[#E31E24] text-white font-black py-2.5 rounded-xl text-sm">Unlock</button>
+          </div>
+        </div>` : '<div class="min-h-screen bg-[#111111] text-white flex items-center justify-center text-sm">Loading...</div>';
       return;
     }
     if (!ui.user) {
